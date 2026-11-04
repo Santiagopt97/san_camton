@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { Alert, Card, Carousel, SIN_FOTO, Spinner } from 'hotel-ui'
 import { listarHabitaciones } from './api.js'
 import { cop } from './formato.js'
+import DetalleHabitacion from './DetalleHabitacion.jsx'
 
 export default function Habitaciones() {
   const [estado, setEstado] = useState({ cargando: true, error: false, tipos: [] })
-
+  const [sel, setSel] = useState(null)   // junto al useState del estado
   useEffect(() => {
     let vivo = true
     listarHabitaciones()
@@ -27,6 +28,7 @@ export default function Habitaciones() {
             <h3>{t.tipo}</h3>
             <p>Hasta {t.capacidad} {t.capacidad === 1 ? 'persona' : 'personas'}</p>
             <p className="ln-precio">Desde <strong>{cop(t.precioDesde)}</strong> / noche</p>
+            <Button type="button" variant="ghost" onClick={() => setSel(t)}>Ver detalle</Button>
           </Card>
         ))}
       </div>

@@ -18,3 +18,28 @@ export const CONTACTO = {
   correo: 'reservas@hotel.example',
   horario: 'Recepción 24 horas',
 }
+// Detalle por tipo de habitación (textos de ejemplo; la clave es el tipo que devuelve la API)
+export const DETALLE_TIPOS = {
+  Sencilla: {
+    descripcion: 'Ideal para viajes de trabajo o escapadas individuales: cómoda, silenciosa y bien equipada.',
+    incluye: ['Cama sencilla', 'Baño privado', 'Wi-Fi gratuito', 'Escritorio de trabajo', 'Aire acondicionado'],
+  },
+  Doble: {
+    descripcion: 'Espacio amplio para dos personas, con cama doble y todo lo necesario para una estadía tranquila.',
+    incluye: ['Cama doble', 'Baño privado', 'Wi-Fi gratuito', 'TV por cable', 'Aire acondicionado'],
+  },
+  Familiar: {
+    descripcion: 'Pensada para viajar en familia, con espacio extra y camas para todos.',
+    incluye: ['Varias camas', 'Baño privado', 'Wi-Fi gratuito', 'TV por cable', 'Aire acondicionado'],
+  },
+  Suite: {
+    descripcion: 'Nuestra opción más completa: más espacio, mejores vistas y comodidades adicionales.',
+    incluye: ['Cama king', 'Sala de estar', 'Baño con tina', 'Wi-Fi gratuito', 'Minibar', 'Aire acondicionado'],
+  },
+}
+
+// Para tipos nuevos que todavía no tengan texto propio
+export const DETALLE_GENERICO = {
+  descripcion: 'Habitación cómoda y bien equipada para tu estadía.',
+  incluye: ['Baño privado', 'Wi-Fi gratuito', 'Aire acondicionado'],
+}
