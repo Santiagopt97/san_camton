@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import Habitaciones from './Habitaciones.jsx'
 
 const ok = (cuerpo) => ({ ok: true, status: 200, json: async () => cuerpo })
@@ -76,5 +76,17 @@ describe('Habitaciones', () => {
     const [url, opciones] = fetchFalso.mock.calls[0]
     expect(url).toBe('http://localhost:5003/api/publico/habitaciones')
     expect(opciones?.credentials).toBeUndefined()
+  })
+  test('«Ver detalle» abre la ficha del tipo y «Cerrar» la oculta', async () => {
+    fetchFalso.mockResolvedValue(ok(TIPOS))
+    render(<Habitaciones />)
+    await screen.findByRole('heading', { name: 'Sencilla' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Ver detalle' })[1])
+    const ficha = await screen.findByRole('dialog')
+    expect(within(ficha).getByText('Habitación Doble')).toBeInTheDocument()
+    expect(within(ficha).getByRole('link', { name: 'Reservar' })).toHaveAttribute('href', 'http://localhost:5173/registro')
+    fireEvent.click(within(ficha).getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
