@@ -60,7 +60,12 @@ b.Services.AddCors(o =>
     o.AddPolicy("publico", p => p.WithOrigins(corsPublico).WithMethods("GET").AllowAnyHeader());
 });
 b.Services.AddMemoryCache();
-
+b.Services.AddGraphQLServer()
+    .AddAuthorization()
+    .AddQueryType<HabitacionesApi.GraphQL.Query>()
+    .AddMutationType<HabitacionesApi.GraphQL.Mutation>()
+    .AddFiltering().AddSorting()
+    .ModifyRequestOptions(o => o.IncludeExceptionDetails = false);
 var app = b.Build();
 app.UseSwagger();
 app.UseSwaggerUI();
@@ -84,6 +89,7 @@ app.UseExceptionHandler(a => a.Run(async ctx =>
 app.UseCsrfHeader();
 app.UseAuthentication(); app.UseAuthorization();
 app.MapControllers();
+app.MapGraphQL("/graphql");
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "habitaciones-api" }));
 app.Run();
 
