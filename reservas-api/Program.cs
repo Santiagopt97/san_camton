@@ -1,9 +1,11 @@
 using ReservasApi.Data;
+using HotelComunicaciones;
 using HotelSecurity;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using ReservasApi.Services;
 
 DotNetEnv.Env.Load(); // lee el archivo .env (si existe) hacia variables de entorno
 
@@ -31,7 +33,8 @@ var corsOrigins = (Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? "http:/
 
 b.Services.AddDbContext<ReservasDbContext>(o => o.UseNpgsql(connStr));
 b.Services.AddScoped<ReservasApi.Services.ReservaService>();
-b.Services.AddControllers();
+b.Services.AddComunicaciones(Servicios.Reservas, ManejadoresReservas.Registrar);
+b.Services.AddControllers(o => o.Filters.Add<LlamadaFallidaFilter>());
 b.Services.AddEndpointsApiExplorer();
 b.Services.AddSwaggerGen();
 

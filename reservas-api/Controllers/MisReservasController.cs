@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using HotelComunicaciones;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -67,6 +68,7 @@ public class MisReservasController(ReservasDbContext db, ReservaService svc) : C
         if (msg is not null) return StatusCode(st, new { message = msg });
         db.Reservas.Add(r);
         await db.SaveChangesAsync();
+        await svc.AvisarAsync(Eventos.ReservaNueva, r);
         return Ok(r);
     }
 
@@ -81,6 +83,7 @@ public class MisReservasController(ReservasDbContext db, ReservaService svc) : C
             return Conflict(new { message = "Ya no se puede cancelar: la estadía comienza hoy o ya comenzó." });
         r.Estado = "Cancelada";
         await db.SaveChangesAsync();
+        await svc.AvisarAsync(Eventos.ReservaCancelada, r);
         return Ok(r);
     }
 }
