@@ -7,9 +7,9 @@ El proyecto exige: «WebSockets: un microservicio encargado de las comunicacione
 Se construye `comunicaciones-api`, un servicio nuevo con SignalR (WebSockets). Por él (1) los backends se llaman entre sí y (2) recepción recibe avisos en tiempo real.
 
 ## Estado actual (verificado en el código)
-Ningún backend llama a otro por HTTP: se acoplan por la base de datos compartida (Supabase). Hay cuatro accesos directos a datos de otro servicio:
+Ningún backend llama a otro por HTTP: se acoplan por la base de datos compartida (Supabase). Hay cinco accesos directos a datos de otro servicio:
 - `reservas-api` (`ReservasController.CambiarEstado`) escribe `habitaciones.estado` al hacer check-in («Ocupada») y check-out («Limpieza»), y lee la habitación para rechazar el check-in si está en «Mantenimiento».
-- `habitaciones-api` (`TieneReservasVigentes`) consulta con SQL la tabla `reservas` antes de desactivar o dar de baja una habitación.
+- `habitaciones-api` consulta con SQL la tabla `reservas` en dos sitios: `TieneReservasVigentes` (antes de desactivar o dar de baja una habitación) y `HuespedAlojado` (reserva en «Check-in»; impide que una habitación «Ocupada» cambie de estado en el `PATCH /estado` y el `PUT`).
 - `clientes-api` (`TieneReservasVigentes`) hace lo mismo con el cliente.
 - `auth-api` (`AuthController.Registro`) crea la ficha de cliente escribiendo directamente la tabla de clientes.
 
@@ -19,7 +19,7 @@ Ningún backend llama a otro por HTTP: se acoplan por la base de datos compartid
 
 | Quién llama | A quién | Para qué | Sustituye |
 |---|---|---|---|
-| `habitaciones-api` | `reservas-api` | ¿la habitación tiene reservas vigentes? | SQL directo a `reservas` |
+| `habitaciones-api` | `reservas-api` | ¿la habitación tiene reservas vigentes? ¿hay un huésped alojado? | los dos SQL directos a `reservas` |
 | `clientes-api` | `reservas-api` | ¿el cliente tiene reservas vigentes? | SQL directo a `reservas` |
 | `reservas-api` | `habitaciones-api` | ocupar / liberar la habitación en check-in / check-out (y rechazar si está en mantenimiento) | escritura directa a `habitaciones` |
 | `auth-api` | `clientes-api` | crear la ficha de cliente al registrar un huésped | escritura directa a `clientes` |
@@ -28,12 +28,12 @@ Ningún backend llama a otro por HTTP: se acoplan por la base de datos compartid
 - Todo con pruebas automáticas y funcionando en Docker.
 
 ## No metas
-- No separar los datos por base: los listados con uniones entre tablas (reservas con nombre de cliente y habitación, disponibles, etc.) siguen leyendo la base compartida. Solo cambian las 4 llamadas de la tabla.
+- No separar los datos por base: los listados con uniones entre tablas (reservas con nombre de cliente y habitación, disponibles, etc.) y las lecturas de validación de `reservas-api` (`ReservaService.Aplicar`: habitación activa, capacidad, mantenimiento, precio, cliente activo) siguen leyendo la base compartida. Solo se sustituyen las operaciones de la tabla de arriba.
 - Sin historial ni persistencia de notificaciones (se pierden si nadie está conectado), sin avisos a huéspedes, sin correo ni push del navegador.
 - Sin broker (RabbitMQ, Redis) ni varias réplicas del servicio.
 
 ## Anti-metas (sería un fallo aunque «funcione»)
-- Que un backend siga accediendo por SQL a las tablas que ahora llama por el servicio.
+- Que un backend siga haciendo por SQL directo alguna de las operaciones de la tabla de arriba (consultar reservas vigentes o huésped alojado, escribir el estado de la habitación, crear la ficha de cliente).
 - Que un fallo de la notificación rompa una reserva, un check-in o un registro.
 - Que cualquiera pueda llamar a un backend por el servicio sin ser un backend, o escuchar avisos sin ser personal.
 
@@ -48,17 +48,17 @@ Ningún backend llama a otro por HTTP: se acoplan por la base de datos compartid
 - Sin base de datos. Variables: `JWT_KEY`, `JWT_ISSUER`, `JWT_AUDIENCE` (las mismas de las otras APIs), `CORS_ORIGINS` (fronts de recepción), con `.env` y `.env.example` propios.
 - Endpoint `/hub` (SignalR, solo WebSockets) y `GET /health`. Escucha en 5005 (8080 en el contenedor).
 - **Backends como clientes.** Cada backend mantiene una conexión permanente al hub (con reconexión automática) y se identifica con un token JWT de servicio que firma con `JWT_KEY` (claims `role=servicio`, `svc=<nombre>`). Un token de servicio no puede escuchar avisos de recepción ni un token de usuario puede registrarse como backend.
-- **Llamada entre backends.** El hub expone `Llamar(destino, método, payload)`: busca la conexión del backend destino, le invoca el método con el resultado esperado (SignalR *client results*, .NET 7+) y devuelve la respuesta al que llamó. Tiempo máximo de 5 s. Errores tipados: destino desconectado, tiempo agotado, error del destino (con el mensaje de negocio, por ejemplo «ocupada»).
+- **Llamada entre backends.** El hub expone `Llamar(destino, método, payload)`: busca la conexión del backend destino, le invoca el método con el resultado esperado (SignalR *client results*, .NET 7+) y devuelve la respuesta al que llamó. Tiempo máximo de 5 s. Cada conexión de backend admite varias invocaciones en paralelo (`MaximumParallelInvocationsPerClient` > 1) para no bloquearse si un manejador necesita hacer a su vez otra llamada. Errores tipados: destino desconectado, tiempo agotado, error del destino (con el mensaje de negocio, por ejemplo «ocupada»).
 - **Avisos.** Los backends envían eventos al hub (`Notificar(tipo, datos)`); el hub los reenvía al grupo de recepción, al que se unen automáticamente los fronts con sesión de perfil `admin` o `recepcion`. Los avisos no esperan respuesta y no se reintentan.
 
 ### Librería compartida `hotel-comunicaciones` (como `hotel-security`)
 Cliente reutilizable para los backends: conexión con reconexión y token de servicio, registro de manejadores por nombre de método, `LlamarAsync<T>(destino, método, payload)` y `NotificarAsync(tipo, datos)`. Contiene también los nombres de los servicios, de los métodos y los DTOs del contrato, para que ningún backend escriba cadenas sueltas.
 
 ### Cambios en los backends
-- `habitaciones-api`: expone `CambiarEstado(habitacionId, estado)` (y la comprobación de «mantenimiento» / «ocupada» con las reglas actuales); su `TieneReservasVigentes` pasa a llamar a `reservas-api`.
-- `reservas-api`: expone `TieneReservasVigentes(habitacionId | clienteId)`; check-in y check-out llaman a `habitaciones-api`; al crear/cancelar reservas, hacer check-in o check-out envía el aviso correspondiente.
-- `clientes-api`: expone `CrearCliente(datos)`; su `TieneReservasVigentes` llama a `reservas-api`.
-- `auth-api`: el registro llama a `clientes-api`; tras el registro envía el aviso «huésped nuevo».
+- `habitaciones-api`: expone `CambiarEstado(habitacionId, estado, origen)`. Cuando `origen = reservas` solo valida que el estado sea válido y que la habitación exista, y **no** aplica la regla «huésped alojado» (quien llama es el dueño de las reservas, y en el check-out la reserva aún está en «Check-in»); así no hay llamadas anidadas. El rechazo del check-in en «Mantenimiento» lo sigue decidiendo `reservas-api` con la habitación que ya lee. Sus operaciones manuales (`PATCH /estado`, `PUT`, desactivar, baja) llaman a `reservas-api` para `TieneReservasVigentes` y `HuespedAlojado`.
+- `reservas-api`: expone `TieneReservasVigentes(habitacionId | clienteId)` y `HuespedAlojado(habitacionId)`; el check-in y el check-out llaman a `habitaciones-api` (`CambiarEstado` con `origen = reservas`) y no cambia qué check-in se rechaza (solo «Mantenimiento» o habitación inexistente, como hoy); al crear/cancelar reservas, hacer check-in o check-out envía el aviso correspondiente.
+- `clientes-api`: expone `RegistrarHuesped(datos)`, que hace lo que hoy hace el registro con la tabla de clientes: buscar por documento, enlazar si el correo coincide o crear la ficha, devolviendo `{clienteId, creada}` o un error de negocio (correo de otra ficha, etc.). También expone `QuitarFicha(clienteId)` (solo borra una ficha sin usuario ni reservas) para compensar. Su `TieneReservasVigentes` llama a `reservas-api`.
+- `auth-api`: el registro llama a `RegistrarHuesped` y después guarda el usuario en su propia tabla; si guardar el usuario falla y la ficha la creó esta llamada (`creada = true`), intenta `QuitarFicha` (sin reintentos; si también falla, queda una ficha huérfana, que es inocua). Tras el registro envía el aviso «huésped nuevo».
 - Los accesos SQL directos mencionados se eliminan.
 
 ### Fronts
@@ -82,13 +82,16 @@ Las llamadas entre backends fallan con 503 y un mensaje claro («Servicio de com
 - Las 4 llamadas de la tabla (propuestas por Claude, aceptadas con la opción elegida).
 
 ## Decisiones mías (a revisar)
-Nombre `comunicaciones-api` y puerto 5005; token JWT de servicio con la `JWT_KEY` existente (sin secreto nuevo); librería compartida `hotel-comunicaciones`; tiempo máximo de 5 s; avisos sin persistencia; módulo de avisos en `hotel-ui`; revertir la habitación si falla guardar el check-in.
+Las cinco operaciones y el alcance de la anti-meta (solo se sustituyen las operaciones de la tabla; las lecturas de validación y los listados siguen en la base); `CambiarEstado` con `origen` para evitar llamadas anidadas; no cambiar las reglas de check-in; `RegistrarHuesped` con compensación `QuitarFicha`; nombre `comunicaciones-api` y puerto 5005; token JWT de servicio con la `JWT_KEY` existente (sin secreto nuevo); librería compartida `hotel-comunicaciones`; tiempo máximo de 5 s; avisos sin persistencia; módulo de avisos en `hotel-ui`; revertir la habitación si falla guardar el check-in.
 
 ## Riesgos y límites
 - Una sola instancia del hub (las respuestas de cliente de SignalR no funcionan con varias réplicas ni con backplane); se arrastra a Kubernetes como una sola réplica.
 - Consistencia entre dos servicios sin transacción compartida: el caso de check-in/out puede quedar inconsistente si el servicio cae justo entre las dos operaciones; se mitiga con la reversión y se documenta.
 - El hub es un punto único de fallo para las 4 llamadas.
 - Los navegadores no pueden enviar cabeceras personalizadas en el WebSocket; el apretón de manos usa la cookie, y la negociación inicial de SignalR debe llevar `X-Requested-With: hotel-ui` (el middleware CSRF actual la exige a POST).
+
+## Fuera de este diseño
+Las mutaciones GraphQL de `habitaciones-api` (`ActualizarHabitacion`, `DesactivarHabitacion`) no comprueban reservas vigentes ni huésped alojado: es un hueco que ya existe, aparte de este trabajo.
 
 ## Queda a criterio de quien lo construya
 Estructura interna de proyectos y pruebas, nombres exactos de métodos y DTOs, forma visual de la campana y los toasts, cómo se reintenta la conexión (intervalos), y la política de logs.
