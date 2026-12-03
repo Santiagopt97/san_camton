@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../hotel-security/HotelSecurity.csproj" />
+    <ProjectReference Include="../hotel-comunicaciones/HotelComunicaciones.csproj" />
   </ItemGroup>
 </Project>

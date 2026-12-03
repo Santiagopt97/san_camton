@@ -1,5 +1,6 @@
 using ClientesApi.Data;
 using ClientesApi.Models;
+using HotelComunicaciones;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,7 +9,7 @@ namespace ClientesApi.Controllers;
 [ApiController]
 [Microsoft.AspNetCore.Authorization.Authorize(Roles = "admin,recepcion")]
 [Route("api/clientes")]
-public class ClientesController(ClientesDbContext db) : ControllerBase
+public class ClientesController(ClientesDbContext db, IComunicaciones com) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Listar([FromQuery] string? q, [FromQuery] bool soloActivos = false,
@@ -85,8 +86,9 @@ public class ClientesController(ClientesDbContext db) : ControllerBase
         return await db.Clientes.AnyAsync(x => x.Email != null && x.Email.ToLower() == e && x.Id != excluir);
     }
 
-    private async Task<bool> TieneReservasVigentes(Guid id) =>
-        await db.Database.SqlQuery<int>($"select count(*)::int as \"Value\" from public.reservas where cliente_id = {id} and estado in ('Confirmada','Check-in') and fecha_salida >= current_date").SingleAsync() > 0;
+    // Las reservas son de reservas-api: se le preguntan por el servicio de comunicaciones
+    private Task<bool> TieneReservasVigentes(Guid id) =>
+        com.LlamarAsync<bool>(Servicios.Reservas, Metodos.ReservasTieneVigentes, new ConsultaVigentes(null, id), HttpContext?.RequestAborted ?? default);
 
     private static string? N(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
