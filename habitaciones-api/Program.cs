@@ -1,4 +1,5 @@
 using HabitacionesApi.Data;
+using HotelComunicaciones;
 using HotelSecurity;
 using HabitacionesApi.Services;
 using System.Text;
@@ -36,7 +37,8 @@ b.Services.AddDbContext<HabitacionesDbContext>(o => o.UseNpgsql(connStr));
 // Storage de imágenes: si faltan SUPABASE_URL o SUPABASE_SECRET_KEY, falla al arrancar con un mensaje claro
 b.Services.AddSingleton(StorageOptions.Desde(Environment.GetEnvironmentVariable));
 b.Services.AddHttpClient<IImagenStorage, SupabaseStorage>(c => c.Timeout = TimeSpan.FromSeconds(30)); // por defecto serían 100 s
-b.Services.AddControllers();
+b.Services.AddComunicaciones(Servicios.Habitaciones, ManejadoresHabitaciones.Registrar);
+b.Services.AddControllers(o => o.Filters.Add<LlamadaFallidaFilter>());
 b.Services.AddEndpointsApiExplorer();
 b.Services.AddSwaggerGen();
 

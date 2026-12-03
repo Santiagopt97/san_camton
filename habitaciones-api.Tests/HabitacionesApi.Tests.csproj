@@ -18,5 +18,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../habitaciones-api/HabitacionesApi.csproj" />
+    <Compile Include="../hotel-comunicaciones.Tests/Falsas/ComunicacionesFalsa.cs" Link="Falsas/ComunicacionesFalsa.cs" />
   </ItemGroup>
 </Project>
