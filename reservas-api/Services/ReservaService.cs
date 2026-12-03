@@ -1,3 +1,4 @@
+using HotelComunicaciones;
 using Microsoft.EntityFrameworkCore;
 using ReservasApi.Data;
 using ReservasApi.Models;
@@ -5,8 +6,20 @@ using ReservasApi.Models;
 namespace ReservasApi.Services;
 
 // Reglas de negocio compartidas por recepción y por el portal del huésped
-public class ReservaService(ReservasDbContext db)
+public class ReservaService(ReservasDbContext db, IComunicaciones com)
 {
+    // Aviso a recepción: nunca debe romper la operación que lo origina (ni siquiera si falla leer los nombres)
+    public async Task AvisarAsync(string tipo, Reserva r)
+    {
+        try
+        {
+            var hab = await db.Habitaciones.AsNoTracking().FirstOrDefaultAsync(h => h.Id == r.HabitacionId);
+            var cli = await db.Clientes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == r.ClienteId);
+            await com.NotificarAsync(tipo, new AvisoReserva(r.Id, hab?.Numero, cli is null ? null : $"{cli.Nombres} {cli.Apellidos}".Trim()));
+        }
+        catch { /* sin aviso, la operación ya se hizo */ }
+    }
+
     // Devuelve (0, null) si todo está bien; si no, (código HTTP, mensaje)
     public async Task<(int Status, string? Message)> Aplicar(ReservaDto d, Reserva r, Guid? excluir, bool esHuesped = false)
     {
@@ -37,3 +50,6 @@ public class ReservaService(ReservasDbContext db)
             && x.Estado != "Cancelada" && x.Estado != "Check-out"
             && x.FechaEntrada < salida && x.FechaSalida > entrada);
 }
+
+// Datos del aviso que ve recepción
+public record AvisoReserva(Guid ReservaId, string? Habitacion, string? Cliente);
