@@ -117,18 +117,34 @@ public class ReservasController(ReservasDbContext db, ReservaService svc, IComun
         }
         if (dto.Estado == "Check-out" && hab is not null) estadoHabitacion = "Limpieza";
 
+        // La habitación ya cambió (o pudo cambiar): se intenta devolverla a su estado anterior, sin más reintentos
+        async Task DevolverHabitacion()
+        {
+            if (estadoHabitacion is null || hab is null) return;
+            try { await com.LlamarAsync(Servicios.Habitaciones, Metodos.HabitacionesCambiarEstado, new CambiarEstadoHabitacion(hab.Id, hab.Estado, "reservas")); }
+            catch { /* el error que importa es el original */ }
+        }
+
         // Primero la habitación: si esa llamada falla, la reserva no cambia
         if (estadoHabitacion is not null)
-            await com.LlamarAsync(Servicios.Habitaciones, Metodos.HabitacionesCambiarEstado,
-                new CambiarEstadoHabitacion(r.HabitacionId, estadoHabitacion, "reservas"));
+        {
+            try
+            {
+                await com.LlamarAsync(Servicios.Habitaciones, Metodos.HabitacionesCambiarEstado,
+                    new CambiarEstadoHabitacion(r.HabitacionId, estadoHabitacion, "reservas"));
+            }
+            // Tiempo agotado o conexión caída a mitad de la llamada: no se sabe si habitaciones llegó a guardar el cambio
+            catch (LlamadaFallidaException e) when (e.Codigo is Codigos.TiempoAgotado or Codigos.Error)
+            {
+                await DevolverHabitacion();
+                throw;
+            }
+        }
         r.Estado = dto.Estado;
         try { await db.SaveChangesAsync(); }
         catch
         {
-            // La habitación ya cambió: se intenta devolverla a su estado anterior y se relanza el error original
-            if (estadoHabitacion is not null && hab is not null)
-                try { await com.LlamarAsync(Servicios.Habitaciones, Metodos.HabitacionesCambiarEstado, new CambiarEstadoHabitacion(hab.Id, hab.Estado, "reservas")); }
-                catch { /* sin más reintentos */ }
+            await DevolverHabitacion();
             throw;
         }
         var evento = dto.Estado switch { "Check-in" => Eventos.CheckIn, "Check-out" => Eventos.CheckOut, "Cancelada" => Eventos.ReservaCancelada, _ => null };

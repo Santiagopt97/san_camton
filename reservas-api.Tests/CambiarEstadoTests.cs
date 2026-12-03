@@ -75,6 +75,35 @@ public class CambiarEstadoTests
         Assert.Empty(com.Avisos);
     }
 
+    // Final review: un tiempo agotado no dice si la habitación llegó a cambiar; se intenta devolverla a su estado
+    [Theory]
+    [InlineData(Codigos.TiempoAgotado)]
+    [InlineData(Codigos.Error)]
+    public async Task Si_la_llamada_a_habitaciones_se_agota_se_intenta_devolver_la_habitacion_y_la_reserva_no_cambia(string codigo)
+    {
+        using var db = Datos.NuevoDb();
+        var com = new ComunicacionesFalsa { Falla = n => n == 1 ? new LlamadaFallidaException(codigo, 503, LlamadaFallidaException.MensajeNoDisponible) : null };
+        var h = Datos.Habitacion(db); var r = Datos.Reserva(db, Datos.Cliente(db).Id, h.Id);
+
+        await Assert.ThrowsAsync<LlamadaFallidaException>(() => Staff(db, com).CambiarEstado(r.Id, new EstadoDto { Estado = "Check-in" }));
+
+        Assert.Equal("Confirmada", db.Reservas.Single().Estado);
+        Assert.Equal(2, com.Llamadas.Count);
+        Assert.Equal(new CambiarEstadoHabitacion(h.Id, "Disponible", "reservas"), Pedido(com.Llamadas[1]));
+    }
+
+    [Fact]
+    public async Task Un_rechazo_de_negocio_de_habitaciones_no_intenta_revertir()
+    {
+        using var db = Datos.NuevoDb();
+        var com = new ComunicacionesFalsa { Falla = _ => new LlamadaFallidaException(Codigos.Negocio, 404, "Habitación no encontrada.") };
+        var h = Datos.Habitacion(db); var r = Datos.Reserva(db, Datos.Cliente(db).Id, h.Id);
+
+        await Assert.ThrowsAsync<LlamadaFallidaException>(() => Staff(db, com).CambiarEstado(r.Id, new EstadoDto { Estado = "Check-in" }));
+
+        Assert.Single(com.Llamadas);
+    }
+
     [Fact]
     public async Task Check_out_pide_Limpieza()
     {
