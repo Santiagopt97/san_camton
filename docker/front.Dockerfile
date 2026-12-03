@@ -9,6 +9,8 @@ WORKDIR /src
 COPY hotel-ui/package.json hotel-ui/package-lock.json* hotel-ui/
 COPY ${FRONT_DIR}/package.json ${FRONT_DIR}/package-lock.json ${FRONT_DIR}/
 COPY hotel-ui/ hotel-ui/
+# hotel-ui trae su propia dependencia (@microsoft/signalr); sin peers, para no duplicar React
+RUN npm ci --omit=dev --legacy-peer-deps --prefix /src/hotel-ui
 WORKDIR /src/${FRONT_DIR}
 RUN npm ci
 COPY ${FRONT_DIR}/ ./

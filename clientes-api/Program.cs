@@ -1,4 +1,6 @@
 using ClientesApi.Data;
+using ClientesApi.Services;
+using HotelComunicaciones;
 using HotelSecurity;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -32,7 +34,8 @@ var corsOrigins = (Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? "http:/
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 b.Services.AddDbContext<ClientesDbContext>(o =>
     o.UseNpgsql(connStr));
-b.Services.AddControllers();
+b.Services.AddComunicaciones(Servicios.Clientes, ManejadoresClientes.Registrar);
+b.Services.AddControllers(o => o.Filters.Add<LlamadaFallidaFilter>());
 b.Services.AddEndpointsApiExplorer();
 b.Services.AddSwaggerGen();
 

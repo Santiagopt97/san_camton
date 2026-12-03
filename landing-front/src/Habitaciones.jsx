@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Alert, Card, Carousel, SIN_FOTO, Spinner } from 'hotel-ui'
+import { Alert, Button, Card, Carousel, SIN_FOTO, Spinner } from 'hotel-ui'
 import { listarHabitaciones } from './api.js'
 import { cop } from './formato.js'
 import DetalleHabitacion from './DetalleHabitacion.jsx'
 
 export default function Habitaciones() {
   const [estado, setEstado] = useState({ cargando: true, error: false, tipos: [] })
-  const [sel, setSel] = useState(null)   // junto al useState del estado
+  const [sel, setSel] = useState(null)   // tipo cuya ficha está abierta
+
   useEffect(() => {
     let vivo = true
     listarHabitaciones()
@@ -32,6 +33,7 @@ export default function Habitaciones() {
           </Card>
         ))}
       </div>
+      <DetalleHabitacion tipo={sel} onClose={() => setSel(null)} />
     </section>
   )
 }

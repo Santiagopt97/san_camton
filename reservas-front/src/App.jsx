@@ -1,10 +1,12 @@
 import { NavLink, Route, Routes, Navigate } from 'react-router-dom'
-import { AppShell } from 'hotel-ui'
+import { AppShell, CampanaAvisos } from 'hotel-ui'
 import ReservasList from './pages/ReservasList.jsx'
 import ReservaForm from './pages/ReservaForm.jsx'
 import Reservar from './pages/Reservar.jsx'
 import MisReservas from './pages/MisReservas.jsx'
 import { logout, usuarioActual } from './auth.js'
+
+const COMUNICACIONES_URL = import.meta.env.VITE_COMUNICACIONES_URL ?? 'http://localhost:5005/hub'
 
 export default function App() {
   const u = usuarioActual()
@@ -26,7 +28,7 @@ export default function App() {
   }
 
   return (
-    <AppShell section="Reservas" user={u?.nombre} onLogout={logout} nav={<>
+    <AppShell section="Reservas" acciones={<CampanaAvisos url={COMUNICACIONES_URL} />} user={u?.nombre} onLogout={logout} nav={<>
       <NavLink to="/reservas" end>Listado</NavLink>
       <NavLink to="/reservas/nueva">Nueva reserva</NavLink>
     </>}>

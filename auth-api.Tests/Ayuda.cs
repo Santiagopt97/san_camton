@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AuthApi.Controllers;
 using AuthApi.Data;
 using AuthApi.Models;
+using HotelComunicaciones.Pruebas;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -25,12 +26,12 @@ public static class Ayuda
         ["Jwt:ExpiraMinutos"] = "120",
     }).Build();
 
-    public static (AuthController Controlador, DefaultHttpContext Http) Controlador(AuthDbContext db, bool https = false, ClaimsPrincipal? usuario = null)
+    public static (AuthController Controlador, DefaultHttpContext Http) Controlador(AuthDbContext db, bool https = false, ClaimsPrincipal? usuario = null, ComunicacionesFalsa? com = null)
     {
         var http = new DefaultHttpContext();
         http.Request.Scheme = https ? "https" : "http";
         if (usuario is not null) http.User = usuario;
-        var c = new AuthController(db, Config()) { ControllerContext = new ControllerContext { HttpContext = http } };
+        var c = new AuthController(db, Config(), com ?? new ComunicacionesFalsa()) { ControllerContext = new ControllerContext { HttpContext = http } };
         return (c, http);
     }
 

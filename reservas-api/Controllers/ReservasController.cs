@@ -1,3 +1,4 @@
+using HotelComunicaciones;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,7 +11,7 @@ namespace ReservasApi.Controllers;
 [ApiController]
 [Authorize(Roles = "admin,recepcion")]
 [Route("api/reservas")]
-public class ReservasController(ReservasDbContext db, ReservaService svc) : ControllerBase
+public class ReservasController(ReservasDbContext db, ReservaService svc, IComunicaciones com) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Listar([FromQuery] string? estado, [FromQuery] string? q,
@@ -67,6 +68,7 @@ public class ReservasController(ReservasDbContext db, ReservaService svc) : Cont
         if (msg is not null) return StatusCode(st, new { message = msg });
         db.Reservas.Add(r);
         await db.SaveChangesAsync();
+        await svc.AvisarAsync(Eventos.ReservaNueva, r);
         return CreatedAtAction(nameof(Obtener), new { id = r.Id }, r);
     }
 
@@ -102,18 +104,51 @@ public class ReservasController(ReservasDbContext db, ReservaService svc) : Cont
         if (!Transiciones[r.Estado].Contains(dto.Estado))
             return Conflict(new { message = $"No se puede pasar de {r.Estado} a {dto.Estado}." });
 
-        var hab = await db.Habitaciones.FindAsync(r.HabitacionId);
+        // La habitación es de habitaciones-api: aquí solo se lee; su estado se cambia llamando a ese servicio
+        var hab = await db.Habitaciones.AsNoTracking().FirstOrDefaultAsync(h => h.Id == r.HabitacionId);
+        string? estadoHabitacion = null;
         if (dto.Estado == "Check-in")
         {
             if (r.FechaEntrada > DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5)))
                 return Conflict(new { message = "Aún no es la fecha de entrada de esta reserva." });
             if (hab is null || hab.Estado == "Mantenimiento")
                 return Conflict(new { message = "La habitación no está disponible para el check-in." });
-            hab.Estado = "Ocupada";
+            estadoHabitacion = "Ocupada";
         }
-        if (dto.Estado == "Check-out" && hab is not null) hab.Estado = "Limpieza";
+        if (dto.Estado == "Check-out" && hab is not null) estadoHabitacion = "Limpieza";
+
+        // La habitación ya cambió (o pudo cambiar): se intenta devolverla a su estado anterior, sin más reintentos
+        async Task DevolverHabitacion()
+        {
+            if (estadoHabitacion is null || hab is null) return;
+            try { await com.LlamarAsync(Servicios.Habitaciones, Metodos.HabitacionesCambiarEstado, new CambiarEstadoHabitacion(hab.Id, hab.Estado, "reservas")); }
+            catch { /* el error que importa es el original */ }
+        }
+
+        // Primero la habitación: si esa llamada falla, la reserva no cambia
+        if (estadoHabitacion is not null)
+        {
+            try
+            {
+                await com.LlamarAsync(Servicios.Habitaciones, Metodos.HabitacionesCambiarEstado,
+                    new CambiarEstadoHabitacion(r.HabitacionId, estadoHabitacion, "reservas"));
+            }
+            // Tiempo agotado o conexión caída a mitad de la llamada: no se sabe si habitaciones llegó a guardar el cambio
+            catch (LlamadaFallidaException e) when (e.Codigo is Codigos.TiempoAgotado or Codigos.Error)
+            {
+                await DevolverHabitacion();
+                throw;
+            }
+        }
         r.Estado = dto.Estado;
-        await db.SaveChangesAsync();
+        try { await db.SaveChangesAsync(); }
+        catch
+        {
+            await DevolverHabitacion();
+            throw;
+        }
+        var evento = dto.Estado switch { "Check-in" => Eventos.CheckIn, "Check-out" => Eventos.CheckOut, "Cancelada" => Eventos.ReservaCancelada, _ => null };
+        if (evento is not null) await svc.AvisarAsync(evento, r);
         return Ok(r);
     }
 }

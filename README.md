@@ -6,6 +6,7 @@
 | Clientes + Reportes (Integrante 2) | `clientes-api` / `clientes-front` | 5002 / 5175 |
 | Habitaciones (Integrante 3) | `habitaciones-api` / `habitaciones-front` | 5003 / 5174 |
 | Reservas (cuarto módulo) | `reservas-api` / `reservas-front` | 5004 / 5176 |
+| Comunicaciones (WebSocket) | `comunicaciones-api` | 5005 |
 | Landing pública | `landing-front` (usa `GET /api/publico/habitaciones` de `habitaciones-api`) | — / 5177 |
 
 ## Puesta en marcha
@@ -64,18 +65,36 @@ Usuarios de prueba (se crean solos si la tabla `usuarios` está vacía):
 
 ## Docker
 
-Todo el sistema (4 APIs y 5 fronts) se puede levantar en contenedores, con los mismos puertos que en desarrollo.
+Todo el sistema (5 APIs y 5 fronts) se puede levantar en contenedores, con los mismos puertos que en desarrollo.
 
-Requisitos: Docker Desktop y los `.env` de las 4 APIs (`auth-api`, `clientes-api`, `habitaciones-api`, `reservas-api`), creados a partir de cada `.env.example`. Detén antes los servidores de desarrollo para liberar los puertos 5001–5004 y 5173–5177.
+Requisitos: Docker Desktop y los `.env` de las 5 APIs (`auth-api`, `clientes-api`, `habitaciones-api`, `reservas-api`, `comunicaciones-api`), creados a partir de cada `.env.example`. Detén antes los servidores de desarrollo para liberar los puertos 5001–5005 y 5173–5177.
 
 ```bash
-docker compose up -d --build   # construye y arranca los 9 servicios
+docker compose up -d --build   # construye y arranca los 10 servicios
 docker compose ps              # deben quedar (healthy)
 docker compose logs -f habitaciones-api
 docker compose down            # apaga todo
 ```
 
 La landing queda en http://localhost:5177 y el login en http://localhost:5173. Las APIs leen su `.env` en tiempo de ejecución (si lo cambias, `docker compose up -d` recrea el contenedor); los fronts llevan sus URLs grabadas al construir la imagen, así que apuntan a `localhost`. Ningún `.env` entra en las imágenes.
+
+## Comunicaciones (WebSocket, SignalR)
+`comunicaciones-api` (puerto 5005, hub en `/hub`) es el único camino para las llamadas entre backends y para los avisos en tiempo real.
+Cada backend mantiene una conexión WebSocket con el hub y se identifica con un token de servicio firmado con `JWT_KEY` (`HUB_URL`, por defecto
+`http://localhost:5005/hub`; en Docker, `http://comunicaciones-api:8080/hub`). El hub reenvía cada llamada al backend de destino y devuelve su respuesta
+(tiempo máximo 5 s). Los listados y las lecturas de apoyo siguen usando la base de datos compartida.
+
+| Llamada | Quién → a quién | Para qué |
+|---|---|---|
+| `reservas.tieneVigentes` / `reservas.huespedAlojado` | habitaciones → reservas, clientes → reservas | no desactivar ni cambiar el estado con reservas vigentes o huésped alojado |
+| `habitaciones.cambiarEstado` | reservas → habitaciones | check-in (Ocupada) y check-out (Limpieza) |
+| `clientes.registrarHuesped` / `clientes.quitarFicha` | auth → clientes | crear la ficha al registrarse y deshacerla si falla la cuenta |
+
+**Avisos para recepción:** nueva reserva, cancelación, check-in, check-out y huésped registrado llegan a la campana de los fronts de recepción
+(`VITE_COMUNICACIONES_URL`, por defecto `http://localhost:5005/hub`). El hub acepta navegadores con la cookie de sesión y un `Origin` de `CORS_ORIGINS`.
+Si el hub no está disponible, las llamadas entre backends responden **503** «Servicio de comunicaciones no disponible.» y los avisos no se entregan;
+al volver, los backends se reconectan solos. No hay persistencia: un aviso se ve solo si el navegador estaba conectado.
+`comunicaciones-api/.env` lleva las mismas `JWT_KEY`, `JWT_ISSUER` y `JWT_AUDIENCE` que `auth-api` y `CORS_ORIGINS` con los fronts de recepción.
 
 ## Flujo de sesión (cookie HttpOnly)
 Login → `auth-api` valida con BCrypt, firma un JWT (solo `sub`, `role` y, si es huésped, `cliente_id`) y lo pone en la cookie
