@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Text;
 using AuthApi.Data;
 using AuthApi.Models;
+using HotelComunicaciones;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -14,7 +15,7 @@ namespace AuthApi.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AuthDbContext db, IConfiguration cfg) : ControllerBase
+public class AuthController(AuthDbContext db, IConfiguration cfg, IComunicaciones com) : ControllerBase
 {
     [EnableRateLimiting("auth")]
     [HttpPost("login")]
@@ -27,46 +28,44 @@ public class AuthController(AuthDbContext db, IConfiguration cfg) : ControllerBa
         return IniciarSesion(u);
     }
 
-    // Registro público: crea la cuenta de un huésped y su ficha de cliente
+    // Registro público: crea la cuenta de un huésped; su ficha de cliente la crea clientes-api por el servicio de comunicaciones
     [EnableRateLimiting("auth")]
     [HttpPost("registro")]
     public async Task<IActionResult> Registro(RegistroDto dto)
     {
         var email = dto.Email.Trim().ToLower();
-        var doc = dto.NumeroDocumento.Trim();
         if (await db.Usuarios.AnyAsync(x => x.Email == email))
             return Conflict(new { message = "Ya existe una cuenta con ese correo." });
 
-        if (await db.Clientes.AnyAsync(c => c.Email != null && c.Email.ToLower() == email && c.NumeroDocumento != doc))
-            return Conflict(new { message = "Ese correo ya está asociado a otro cliente." });
+        var ficha = await com.LlamarAsync<RegistroHuespedResultado>(Servicios.Clientes, Metodos.ClientesRegistrarHuesped,
+            new RegistrarHuespedDto(dto.TipoDocumento, dto.NumeroDocumento.Trim(), dto.Nombres.Trim(), dto.Apellidos.Trim(), email,
+                string.IsNullOrWhiteSpace(dto.Telefono) ? null : dto.Telefono.Trim()), HttpContext.RequestAborted)
+            ?? throw new LlamadaFallidaException(Codigos.Error, 503, LlamadaFallidaException.MensajeNoDisponible);
 
-        var cliente = await db.Clientes.FirstOrDefaultAsync(c => c.NumeroDocumento == doc);
-        if (cliente is not null)
-        {
-            // Ya lo registró recepción: solo se enlaza si el correo coincide con el de la ficha
-            if (!string.Equals(cliente.Email, email, StringComparison.OrdinalIgnoreCase))
-                return Conflict(new { message = "Ese documento ya está registrado. Pide a recepción que asocie tu correo o usa el mismo correo de tu ficha." });
-            if (await db.Usuarios.AnyAsync(x => x.ClienteId == cliente.Id))
-                return Conflict(new { message = "Ese documento ya tiene una cuenta." });
-        }
-        else
-        {
-            cliente = new ClienteReg
-            {
-                Id = Guid.NewGuid(), TipoDocumento = dto.TipoDocumento, NumeroDocumento = doc,
-                Nombres = dto.Nombres.Trim(), Apellidos = dto.Apellidos.Trim(), Email = email,
-                Telefono = string.IsNullOrWhiteSpace(dto.Telefono) ? null : dto.Telefono.Trim(), CreadoEn = DateTime.UtcNow,
-            };
-            db.Clientes.Add(cliente);
-        }
+        if (await db.Usuarios.AnyAsync(x => x.ClienteId == ficha.ClienteId))
+            return Conflict(new { message = "Ese documento ya tiene una cuenta." });
+
         var u = new Usuario
         {
-            Id = Guid.NewGuid(), Email = email, Nombre = $"{cliente.Nombres} {cliente.Apellidos}".Trim(),
-            Perfil = "huesped", ClienteId = cliente.Id, PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
+            Id = Guid.NewGuid(), Email = email, Nombre = $"{ficha.Nombres} {ficha.Apellidos}".Trim(),
+            Perfil = "huesped", ClienteId = ficha.ClienteId, PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
         };
         db.Usuarios.Add(u);
-        await db.SaveChangesAsync();
+        try { await db.SaveChangesAsync(); }
+        catch when (ficha.Creada)
+        {
+            await QuitarFichaCreada(ficha.ClienteId);
+            throw;
+        }
+        await com.NotificarAsync(Eventos.HuespedRegistrado, new { nombre = u.Nombre });
         return IniciarSesion(u);
+    }
+
+    // Compensación: si el usuario no se pudo guardar, la ficha recién creada no debe quedar huérfana. Sus errores no ocultan el original.
+    private async Task QuitarFichaCreada(Guid clienteId)
+    {
+        try { await com.LlamarAsync(Servicios.Clientes, Metodos.ClientesQuitarFicha, new QuitarFichaDto(clienteId)); }
+        catch { /* la ficha queda; el error que importa es el del guardado */ }
     }
 
     // Pone la cookie de sesión y no devuelve ningún dato del usuario

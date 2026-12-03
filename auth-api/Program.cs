@@ -1,4 +1,5 @@
 using System.Text;
+using HotelComunicaciones;
 using HotelSecurity;
 using AuthApi.Data;
 using AuthApi.Models;
@@ -31,7 +32,8 @@ var jwtAudience = Environment.GetEnvironmentVariable("JWT_AUDIENCE") ?? "hotel-a
 var jwtExpira = int.TryParse(Environment.GetEnvironmentVariable("JWT_EXPIRA_MINUTOS"), out var m) ? m : 120;
 var corsOrigins = Origenes.Parsear(Environment.GetEnvironmentVariable("CORS_ORIGINS"), Origenes.TodosLosFronts);
 b.Services.AddDbContext<AuthDbContext>(o => o.UseNpgsql(connStr));
-b.Services.AddControllers();
+b.Services.AddComunicaciones(Servicios.Auth);
+b.Services.AddControllers(o => o.Filters.Add<LlamadaFallidaFilter>());
 b.Services.AddEndpointsApiExplorer();
 b.Services.AddSwaggerGen();
 

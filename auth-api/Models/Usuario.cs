@@ -16,21 +16,6 @@ public class Usuario
     [Column("cliente_id")] public Guid? ClienteId { get; set; }
 }
 
-// Columnas mínimas de la tabla clientes (para el registro de huéspedes)
-[Table("clientes", Schema = "public")]
-public class ClienteReg
-{
-    [Column("id")] public Guid Id { get; set; }
-    [Column("tipo_documento")] public string TipoDocumento { get; set; } = "CC";
-    [Column("numero_documento")] public string NumeroDocumento { get; set; } = "";
-    [Column("nombres")] public string Nombres { get; set; } = "";
-    [Column("apellidos")] public string Apellidos { get; set; } = "";
-    [Column("email")] public string? Email { get; set; }
-    [Column("telefono")] public string? Telefono { get; set; }
-    [Column("activo")] public bool Activo { get; set; } = true;
-    [Column("creado_en")] public DateTime CreadoEn { get; set; } = DateTime.UtcNow;
-}
-
 public class RegistroDto : IValidatableObject
 {
     [Required(ErrorMessage = "El tipo de documento es obligatorio."), RegularExpression("^(CC|CE|TI|PA)$", ErrorMessage = "Tipo de documento no válido.")]
