@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Http.Connections.Client;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 
 namespace ComunicacionesApi.Tests;
@@ -90,4 +92,53 @@ public static class Util
 
     public static Task<RespuestaLlamada> Llamar(this HubConnection c, string destino, string metodo, object? payload = null) =>
         c.InvokeAsync<RespuestaLlamada>("Llamar", destino, metodo, Json(payload));
+}
+
+// Ayudas para probar el cliente de la librería (ClienteHub) contra el hub en memoria
+public static class ClientesDePrueba
+{
+    public static ClienteHub Cliente(this FabricaHub f, string servicio, Action<ManejadoresLlamadas>? manejadores = null,
+        Action<IServiceCollection>? servicios = null, Func<bool>? hubArriba = null)
+    {
+        var sc = new ServiceCollection();
+        sc.AddLogging();
+        servicios?.Invoke(sc);
+        var proveedor = sc.BuildServiceProvider();
+        var m = new ManejadoresLlamadas();
+        manejadores?.Invoke(m);
+        var opciones = new ComunicacionesOpciones
+        {
+            HubUrl = new Uri(f.Server.BaseAddress, "/hub").ToString(),
+            // El token lo pone SignalR en cabeceras de un WebSocket real; aquí se pasa explícito al WebSocket de pruebas
+            ConfigurarTransporte = o =>
+            {
+                var token = o.AccessTokenProvider!;
+                o.HttpMessageHandlerFactory = _ => f.Server.CreateHandler();
+                o.WebSocketFactory = async (ctx, ct) =>
+                {
+                    if (hubArriba is not null && !hubArriba()) throw new HttpRequestException("hub caído (prueba)");
+                    var t = await token();
+                    var ws = f.Server.CreateWebSocketClient();
+                    ws.ConfigureRequest = r => r.Headers["Authorization"] = $"Bearer {t}";
+                    return await ws.ConnectAsync(ctx.Uri, ct);
+                };
+            },
+        };
+        return new ClienteHub(servicio, m, proveedor.GetRequiredService<IServiceScopeFactory>(), opciones,
+            FabricaHub.Clave, "hotel-auth", "hotel-apis", proveedor.GetRequiredService<ILogger<ClienteHub>>());
+    }
+
+    public static async Task<ClienteHub> Iniciar(this ClienteHub c)
+    {
+        await c.StartAsync(CancellationToken.None);
+        await c.EsperarConexion(TimeSpan.FromSeconds(10));
+        return c;
+    }
+
+    public static async Task EsperarConexion(this ClienteHub c, TimeSpan max)
+    {
+        var fin = DateTime.UtcNow + max;
+        while (!c.Conectado && DateTime.UtcNow < fin) await Task.Delay(50);
+        Assert.True(c.Conectado, "el cliente no llegó a conectarse");
+    }
 }
