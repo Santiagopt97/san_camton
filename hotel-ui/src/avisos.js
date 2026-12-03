@@ -26,10 +26,20 @@ export function crearConexionAvisos(url) {
     .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (c) => Math.min(1000 * 2 ** c.previousRetryCount, 30000) })
     .configureLogging(LogLevel.None)
     .build()
+  let detenida = false
   return {
-    iniciar: () => hub.start(),
+    // `withAutomaticReconnect` solo cubre conexiones que ya se establecieron una vez: si el hub no está al cargar la
+    // pantalla (arranque simultáneo, reinicio), el primer intento se repite con espera creciente hasta lograrlo.
+    iniciar: async () => {
+      for (let n = 0; !detenida; n++) {
+        try { await hub.start(); return } catch {
+          if (detenida) return
+          await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** n, 30000)))
+        }
+      }
+    },
     alAviso: (fn) => hub.on('Aviso', fn),
-    detener: () => hub.stop(),
+    detener: () => { detenida = true; return hub.stop() },
   }
 }
 
