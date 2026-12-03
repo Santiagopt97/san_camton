@@ -1,5 +1,5 @@
-# Etapa 1: 9 contenedores independientes con los mismos puertos de localhost que en desarrollo.
-# Requiere los .env de las 4 APIs (a partir de cada .env.example). Ver la sección «Docker» del README.
+# Etapa 1: 10 contenedores independientes con los mismos puertos de localhost que en desarrollo.
+# Requiere los .env de las 5 APIs (a partir de cada .env.example). Ver la sección «Docker» del README.
 x-api: &api
   restart: unless-stopped
   healthcheck:
@@ -17,12 +17,16 @@ x-front: &front
     timeout: 5s
     retries: 5
 
+x-hub: &hub
+  HUB_URL: http://comunicaciones-api:8080/hub
+
 services:
   auth-api:
     <<: *api
     image: hotel-auth-api:dev
     build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: auth-api, ASSEMBLY: AuthApi } }
     env_file: ./auth-api/.env
+    environment: *hub
     ports: ["127.0.0.1:5001:8080"]
 
   clientes-api:
@@ -30,6 +34,7 @@ services:
     image: hotel-clientes-api:dev
     build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: clientes-api, ASSEMBLY: ClientesApi } }
     env_file: ./clientes-api/.env
+    environment: *hub
     ports: ["127.0.0.1:5002:8080"]
 
   habitaciones-api:
@@ -37,6 +42,7 @@ services:
     image: hotel-habitaciones-api:dev
     build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: habitaciones-api, ASSEMBLY: HabitacionesApi } }
     env_file: ./habitaciones-api/.env
+    environment: *hub
     ports: ["127.0.0.1:5003:8080"]
 
   reservas-api:
@@ -44,7 +50,15 @@ services:
     image: hotel-reservas-api:dev
     build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: reservas-api, ASSEMBLY: ReservasApi } }
     env_file: ./reservas-api/.env
+    environment: *hub
     ports: ["127.0.0.1:5004:8080"]
+
+  comunicaciones-api:
+    <<: *api
+    image: hotel-comunicaciones-api:dev
+    build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: comunicaciones-api, ASSEMBLY: ComunicacionesApi } }
+    env_file: ./comunicaciones-api/.env
+    ports: ["127.0.0.1:5005:8080"]
 
   auth-front:
     <<: *front
@@ -65,7 +79,7 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: habitaciones-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5003 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001"
+        VITE_VARS: "VITE_API_URL=http://localhost:5003 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001 VITE_COMUNICACIONES_URL=http://localhost:5005/hub"
     ports: ["127.0.0.1:5174:8080"]
 
   clientes-front:
@@ -76,7 +90,7 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: clientes-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5002 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001"
+        VITE_VARS: "VITE_API_URL=http://localhost:5002 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001 VITE_COMUNICACIONES_URL=http://localhost:5005/hub"
     ports: ["127.0.0.1:5175:8080"]
 
   reservas-front:
@@ -87,7 +101,7 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: reservas-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5004 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001"
+        VITE_VARS: "VITE_API_URL=http://localhost:5004 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001 VITE_COMUNICACIONES_URL=http://localhost:5005/hub"
     ports: ["127.0.0.1:5176:8080"]
 
   landing-front:
