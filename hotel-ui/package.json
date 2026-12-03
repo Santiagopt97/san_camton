@@ -10,9 +10,17 @@
     "./theme.css": "./src/theme.css",
     "./package.json": "./package.json"
   },
-  "files": ["src"],
-  "scripts": { "test": "vitest run", "test:watch": "vitest" },
-  "peerDependencies": { "react": "^18.3.1", "react-dom": "^18.3.1" },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
   "devDependencies": {
     "@testing-library/dom": "^10.4.0",
     "@testing-library/jest-dom": "^6.5.0",
@@ -23,5 +31,8 @@
     "react-dom": "^18.3.1",
     "vite": "^5.4.0",
     "vitest": "^2.1.0"
+  },
+  "dependencies": {
+    "@microsoft/signalr": "8.0.7"
   }
 }
