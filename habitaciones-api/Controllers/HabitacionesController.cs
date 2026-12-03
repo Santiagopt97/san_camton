@@ -1,5 +1,6 @@
 using HabitacionesApi.Data;
 using HabitacionesApi.Models;
+using HotelComunicaciones;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ namespace HabitacionesApi.Controllers;
 [ApiController]
 [Authorize(Roles = "admin,recepcion")]
 [Route("api/habitaciones")]
-public class HabitacionesController(HabitacionesDbContext db) : ControllerBase
+public class HabitacionesController(HabitacionesDbContext db, IComunicaciones com) : ControllerBase
 {
     private const string EstadoOcupada = "Ocupada";
     private const string MensajeHuespedAlojado =
@@ -141,11 +142,13 @@ public class HabitacionesController(HabitacionesDbContext db) : ControllerBase
         foreach (var h in habitaciones) h.Imagenes = porHabitacion[h.Id].ToList();
     }
 
+    // Las reservas son de reservas-api: se le preguntan por el servicio de comunicaciones
     private async Task<bool> HuespedAlojado(Habitacion h) =>
-        h.Estado == EstadoOcupada && await db.Database.SqlQuery<int>($"select count(*)::int as \"Value\" from public.reservas where habitacion_id = {h.Id} and estado = 'Check-in'").SingleAsync() > 0;
+        h.Estado == EstadoOcupada
+        && await com.LlamarAsync<bool>(Servicios.Reservas, Metodos.ReservasHuespedAlojado, new HuespedAlojadoDto(h.Id), HttpContext?.RequestAborted ?? default);
 
-    private async Task<bool> TieneReservasVigentes(Guid id) =>
-        await db.Database.SqlQuery<int>($"select count(*)::int as \"Value\" from public.reservas where habitacion_id = {id} and estado in ('Confirmada','Check-in') and fecha_salida >= current_date").SingleAsync() > 0;
+    private Task<bool> TieneReservasVigentes(Guid id) =>
+        com.LlamarAsync<bool>(Servicios.Reservas, Metodos.ReservasTieneVigentes, new ConsultaVigentes(id, null), HttpContext?.RequestAborted ?? default);
 
     private static void Map(HabitacionDto d, Habitacion h)
     {

@@ -5,12 +5,15 @@ using System.Text;
 using System.Text.Json;
 using HabitacionesApi.Data;
 using HabitacionesApi.Models;
+using HotelComunicaciones;
+using HotelComunicaciones.Pruebas;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 
 namespace HabitacionesApi.Tests;
@@ -31,11 +34,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         Fijar("CORS_ORIGINS", "http://localhost:5174");
     }
 
+    // Los tests de HTTP no abren una conexión real al hub: usan esta falsa
+    public ComunicacionesFalsa Comunicaciones { get; set; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder.ConfigureTestServices(s =>
         {
             s.RemoveAll<DbContextOptions<HabitacionesDbContext>>();
             s.AddDbContext<HabitacionesDbContext>(o => o.UseInMemoryDatabase(_bd));
+            s.RemoveAll<IComunicaciones>();
+            s.RemoveAll<IHostedService>();
+            s.AddSingleton<IComunicaciones>(_ => Comunicaciones);
         });
 
     public Guid CrearHabitacion()
