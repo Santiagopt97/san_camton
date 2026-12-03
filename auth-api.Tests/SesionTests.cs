@@ -90,7 +90,11 @@ public class SesionTests
     public async Task Registro_valido_pone_la_cookie_de_huesped_y_responde_204()
     {
         var db = Ayuda.Db();
-        var (c, http) = Ayuda.Controlador(db);
+        var com = new HotelComunicaciones.Pruebas.ComunicacionesFalsa
+        {
+            Responder = _ => new HotelComunicaciones.RegistroHuespedResultado(Guid.NewGuid(), true, "Luis", "Gómez"),
+        };
+        var (c, http) = Ayuda.Controlador(db, com: com);
         var r = await c.Registro(new RegistroDto
         {
             TipoDocumento = "CC", NumeroDocumento = "12345678", Nombres = "Luis", Apellidos = "Gómez",

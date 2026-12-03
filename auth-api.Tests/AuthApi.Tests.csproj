@@ -17,5 +17,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../auth-api/AuthApi.csproj" />
+    <Compile Include="../hotel-comunicaciones.Tests/Falsas/ComunicacionesFalsa.cs" Link="Falsas/ComunicacionesFalsa.cs" />
   </ItemGroup>
 </Project>
