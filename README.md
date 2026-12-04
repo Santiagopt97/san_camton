@@ -63,20 +63,47 @@ Abrir http://localhost:5173 → login → Home → módulo Clientes.
 Usuarios de prueba (se crean solos si la tabla `usuarios` está vacía):
 `admin@hotel.com / Admin123*` y `recepcion@hotel.com / Recep123*`.
 
-## Docker
+## Docker y proxy de entrada (nginx)
 
-Todo el sistema (5 APIs y 5 fronts) se puede levantar en contenedores, con los mismos puertos que en desarrollo.
+Todo el sistema (5 APIs y 5 fronts) corre en contenedores **detrás de un solo punto de entrada**: un proxy inverso nginx que reparte por ruta. Los 10 contenedores no publican puertos; solo el proxy escucha en `127.0.0.1:8080`.
 
-Requisitos: Docker Desktop y los `.env` de las 5 APIs (`auth-api`, `clientes-api`, `habitaciones-api`, `reservas-api`, `comunicaciones-api`), creados a partir de cada `.env.example`. Detén antes los servidores de desarrollo para liberar los puertos 5001–5005 y 5173–5177.
+Requisitos: Docker Desktop y los `.env` de las 5 APIs (`auth-api`, `clientes-api`, `habitaciones-api`, `reservas-api`, `comunicaciones-api`), creados a partir de cada `.env.example`. Detén antes los servidores de desarrollo si usan los puertos 5001–5005 o 5173–5177.
 
 ```bash
-docker compose up -d --build   # construye y arranca los 10 servicios
+docker compose up -d --build   # construye y arranca los 10 servicios y el proxy
 docker compose ps              # deben quedar (healthy)
-docker compose logs -f habitaciones-api
+docker compose logs -f proxy
 docker compose down            # apaga todo
 ```
 
-La landing queda en http://localhost:5177 y el login en http://localhost:5173. Las APIs leen su `.env` en tiempo de ejecución (si lo cambias, `docker compose up -d` recrea el contenedor); los fronts llevan sus URLs grabadas al construir la imagen, así que apuntan a `localhost`. Ningún `.env` entra en las imágenes.
+En local, el sistema queda en **http://localhost:8080** (landing en `/`, login en `/login`). Las APIs leen su `.env` en tiempo de ejecución; los fronts se compilan con rutas relativas (`/api/...`, `/hub`), así que **el mismo build sirve para cualquier dominio**. Ningún `.env` entra en las imágenes. Swagger y los puertos individuales de cada API solo existen en desarrollo (`dotnet run` / `npm run dev`).
+
+### Configuración del proxy (`docker/proxy/nginx.conf`)
+Archivo comentado línea a línea. Resumen de lo que hace:
+
+| Ruta | Destino |
+|---|---|
+| `/` y cualquier ruta no listada | `landing-front` |
+| `/login`, `/registro`, `/admin`, `/recepcion`, `/huesped` | `auth-front` |
+| `/habitaciones` · `/clientes` · `/reservas`, `/reservar`, `/mis-reservas` | `habitaciones-front` · `clientes-front` · `reservas-front` |
+| `/a/<front>/…` | archivos (JS/CSS) de cada front; los 5 generan `/assets/` y chocarían, por eso cada uno se compila con el prefijo `/a/<front>/` |
+| `/api/auth`, `/api/clientes`, `/api/reportes/clientes`, `/api/habitaciones`, `/api/publico/habitaciones`, `/graphql`, `/api/reservas`, `/api/mis-reservas` | `auth-api`, `clientes-api`, `habitaciones-api`, `reservas-api` |
+| `/hub` | `comunicaciones-api` (WebSocket de SignalR, tiempo de espera de 1 h) |
+
+Además: reenvía `Host` y `X-Forwarded-For/Proto` (las APIs los leen para marcar la cookie de sesión `Secure` cuando el navegador usa HTTPS), limita a 10 intentos por minuto el login y el registro, y añade cabeceras de seguridad básicas. El hub acepta a un navegador cuyo `Origin` es el mismo host de la petición, porque el dominio del túnel cambia en cada arranque.
+
+### Acceso público con túnel (Cloudflare, gratuito)
+El servicio `tunel` publica el proxy con una URL HTTPS aleatoria (`https://algo-raro.trycloudflare.com`), sin cuenta ni instalación. **No arranca con un `up` normal**: se enciende a propósito.
+
+```bash
+docker compose --profile publico up -d   # enciende el túnel además del sistema
+scripts/url-publica                      # imprime la URL pública
+docker compose --profile publico down    # apaga todo, incluido el túnel
+```
+
+- La URL **cambia en cada arranque**: hay que pasar la vigente a quien vaya a evaluar, y el equipo debe seguir encendido.
+- Mientras el túnel esté activo, el sistema está expuesto a internet (login y registro incluidos) con datos de demostración: apágalo al terminar. Las cuentas de demostración (`admin@hotel.com`, `recepcion@hotel.com`) tienen contraseñas publicadas en este README: **cámbialas o no compartas la URL** antes de encender el túnel fuera de una presentación controlada. El túnel no se reinicia solo tras reiniciar Docker o el equipo; el login y el registro tienen límite de intentos (10 por minuto por visitante).
+- El diseño es responsive y adaptativo (móvil ≤640 px: menú plegable y tablas en tarjetas; tablet 641–1024 px; escritorio >1024 px), así que se puede abrir desde cualquier dispositivo.
 
 ## Comunicaciones (WebSocket, SignalR)
 `comunicaciones-api` (puerto 5005, hub en `/hub`) es el único camino para las llamadas entre backends y para los avisos en tiempo real.

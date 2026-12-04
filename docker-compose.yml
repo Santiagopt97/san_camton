@@ -1,4 +1,5 @@
-# Etapa 1: 10 contenedores independientes con los mismos puertos de localhost que en desarrollo.
+# Etapa 2: 10 contenedores internos (sin puertos hacia el host) detrás de un proxy nginx de entrada (127.0.0.1:8080).
+# El servicio «tunel» (perfil «publico») lo publica con una URL HTTPS de Cloudflare; no arranca con un «up» normal.
 # Requiere los .env de las 5 APIs (a partir de cada .env.example). Ver la sección «Docker» del README.
 x-api: &api
   restart: unless-stopped
@@ -27,7 +28,6 @@ services:
     build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: auth-api, ASSEMBLY: AuthApi } }
     env_file: ./auth-api/.env
     environment: *hub
-    ports: ["127.0.0.1:5001:8080"]
 
   clientes-api:
     <<: *api
@@ -35,7 +35,6 @@ services:
     build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: clientes-api, ASSEMBLY: ClientesApi } }
     env_file: ./clientes-api/.env
     environment: *hub
-    ports: ["127.0.0.1:5002:8080"]
 
   habitaciones-api:
     <<: *api
@@ -43,7 +42,6 @@ services:
     build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: habitaciones-api, ASSEMBLY: HabitacionesApi } }
     env_file: ./habitaciones-api/.env
     environment: *hub
-    ports: ["127.0.0.1:5003:8080"]
 
   reservas-api:
     <<: *api
@@ -51,14 +49,12 @@ services:
     build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: reservas-api, ASSEMBLY: ReservasApi } }
     env_file: ./reservas-api/.env
     environment: *hub
-    ports: ["127.0.0.1:5004:8080"]
 
   comunicaciones-api:
     <<: *api
     image: hotel-comunicaciones-api:dev
     build: { context: ., dockerfile: docker/api.Dockerfile, args: { API_DIR: comunicaciones-api, ASSEMBLY: ComunicacionesApi } }
     env_file: ./comunicaciones-api/.env
-    ports: ["127.0.0.1:5005:8080"]
 
   auth-front:
     <<: *front
@@ -68,8 +64,8 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: auth-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5001 VITE_CLIENTES_URL=http://localhost:5175 VITE_HABITACIONES_URL=http://localhost:5174 VITE_RESERVAS_URL=http://localhost:5176"
-    ports: ["127.0.0.1:5173:8080"]
+        ASSETS_BASE: /a/auth/
+        VITE_VARS: "VITE_API_URL= VITE_CLIENTES_URL=/clientes VITE_HABITACIONES_URL=/habitaciones VITE_RESERVAS_URL=/reservas"
 
   habitaciones-front:
     <<: *front
@@ -79,8 +75,8 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: habitaciones-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5003 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001 VITE_COMUNICACIONES_URL=http://localhost:5005/hub"
-    ports: ["127.0.0.1:5174:8080"]
+        ASSETS_BASE: /a/habitaciones/
+        VITE_VARS: "VITE_API_URL= VITE_AUTH_URL= VITE_AUTH_API_URL= VITE_COMUNICACIONES_URL=/hub"
 
   clientes-front:
     <<: *front
@@ -90,8 +86,8 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: clientes-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5002 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001 VITE_COMUNICACIONES_URL=http://localhost:5005/hub"
-    ports: ["127.0.0.1:5175:8080"]
+        ASSETS_BASE: /a/clientes/
+        VITE_VARS: "VITE_API_URL= VITE_AUTH_URL= VITE_AUTH_API_URL= VITE_COMUNICACIONES_URL=/hub"
 
   reservas-front:
     <<: *front
@@ -101,8 +97,8 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: reservas-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5004 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001 VITE_COMUNICACIONES_URL=http://localhost:5005/hub"
-    ports: ["127.0.0.1:5176:8080"]
+        ASSETS_BASE: /a/reservas/
+        VITE_VARS: "VITE_API_URL= VITE_AUTH_URL= VITE_AUTH_API_URL= VITE_COMUNICACIONES_URL=/hub"
 
   landing-front:
     <<: *front
@@ -112,5 +108,38 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: landing-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5003 VITE_APP_URL=http://localhost:5173"
-    ports: ["127.0.0.1:5177:8080"]
+        ASSETS_BASE: /a/landing/
+        VITE_VARS: "VITE_API_URL= VITE_APP_URL="
+
+  # Proxy inverso de entrada: única puerta hacia el sistema. Configuración comentada en docker/proxy/nginx.conf
+  proxy:
+    image: hotel-proxy:dev
+    build: { context: ., dockerfile: docker/proxy.Dockerfile }
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      auth-api: { condition: service_healthy }
+      clientes-api: { condition: service_healthy }
+      habitaciones-api: { condition: service_healthy }
+      reservas-api: { condition: service_healthy }
+      comunicaciones-api: { condition: service_healthy }
+      auth-front: { condition: service_healthy }
+      habitaciones-front: { condition: service_healthy }
+      clientes-front: { condition: service_healthy }
+      reservas-front: { condition: service_healthy }
+      landing-front: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/salud"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # Túnel gratuito de Cloudflare (sin cuenta): URL pública HTTPS aleatoria que cambia en cada arranque.
+  # Solo con el perfil «publico»:  docker compose --profile publico up -d   y   scripts/url-publica
+  tunel:
+    image: cloudflare/cloudflared:latest
+    profiles: [publico]
+    restart: "no"   # se enciende a propósito; no debe volver a quedar público solo al reiniciar Docker
+    command: tunnel --no-autoupdate --url http://proxy:8080
+    depends_on:
+      proxy: { condition: service_healthy }
