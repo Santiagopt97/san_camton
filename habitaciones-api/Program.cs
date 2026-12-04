@@ -69,6 +69,7 @@ b.Services.AddGraphQLServer()
     .AddFiltering().AddSorting()
     .ModifyRequestOptions(o => o.IncludeExceptionDetails = false);
 var app = b.Build();
+app.UseCabecerasReenviadas();
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseCors();

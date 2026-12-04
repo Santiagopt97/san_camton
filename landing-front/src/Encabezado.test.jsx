@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { afterEach } from 'vitest'
 import Encabezado from './Encabezado.jsx'
 
 describe('Encabezado', () => {
@@ -15,4 +16,16 @@ describe('Encabezado', () => {
     expect(screen.getByRole('link', { name: 'Servicios' })).toHaveAttribute('href', '#servicios')
     expect(screen.getByRole('link', { name: 'Contacto' })).toHaveAttribute('href', '#contacto')
   })
+
+  // Detrás del proxy la landing y el login comparten dominio: VITE_APP_URL vacío da enlaces relativos
+  test('con VITE_APP_URL vacío los botones llevan a /login y /registro', async () => {
+    vi.stubEnv('VITE_APP_URL', '')
+    vi.resetModules()
+    const { default: EncabezadoRelativo } = await import('./Encabezado.jsx')
+    render(<EncabezadoRelativo />)
+    expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: 'Reservar' })).toHaveAttribute('href', '/registro')
+  })
+
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules() })
 })

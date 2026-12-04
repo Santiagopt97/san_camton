@@ -82,3 +82,56 @@ select.estado{width:auto;padding:4px 8px;border-radius:99px;font-size:.85rem;bor
 .campana-lista li{padding:8px 14px;border-bottom:1px solid #eee;font-size:.9rem}
 .campana-lista li:last-child{border-bottom:0}
 .campana-lista .vacio{color:#777}
+
+/* ---- Diseño adaptativo: móvil ≤640 px, tablet 641–1024 px, escritorio >1024 px ---- */
+.menu-boton{display:none;background:none;border:1px solid var(--accent);color:#fff;border-radius:8px;font-size:1.3rem;line-height:1;padding:6px 12px;cursor:pointer;min-height:44px;min-width:44px}
+.topbar{flex-wrap:wrap;gap:8px 16px}
+.campana-lista{max-width:calc(100vw - 24px)}
+.modal{max-height:calc(100vh - 32px);overflow:auto}
+@media(min-width:641px) and (max-width:1024px){
+  .topbar{padding:12px 20px}
+  .topbar nav{order:5;width:100%;display:flex;flex-wrap:wrap;gap:4px 0}
+  main{margin:20px auto}
+}
+@media(max-width:640px){
+  .topbar{padding:10px 16px}
+  .topbar h1{font-size:1.1rem;margin-right:auto}
+  .menu-boton{display:inline-block}
+  .topbar nav{display:none;order:5;width:100%;flex-direction:column}
+  .topbar nav.abierto{display:flex}
+  .topbar nav a{margin:0;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.12)}
+  .topbar nav a.active{border-bottom:2px solid var(--accent)}
+  .acciones{margin-left:0;margin-right:0}
+  .user{margin-left:0;order:6}
+  .campana-lista{position:fixed;left:12px;right:12px;top:64px;width:auto;max-width:none}
+  .modal{padding:18px}
+  main{margin:16px auto}
+  .card{padding:16px}
+}
+
+/* Tablas: en móvil cada fila es una tarjeta «etiqueta: valor»; en tablet y escritorio, tabla con scroll horizontal de respaldo */
+@media(max-width:640px){
+  .table-wrap{overflow-x:visible}
+  .table-wrap table,.table-wrap tbody,.table-wrap tr,.table-wrap td{display:block;width:100%}
+  .table-wrap thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .table-wrap tr{background:var(--card);border:1px solid var(--bg2);border-radius:10px;margin-bottom:12px;padding:6px 12px}
+  .table-wrap td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border-bottom:1px solid var(--bg2);padding:10px 0}
+  .table-wrap td:last-child{border-bottom:0}
+  .table-wrap td[data-label]::before{content:attr(data-label);font-size:.8rem;font-weight:600;color:var(--primary);text-align:left;flex:0 0 40%}
+  .table-wrap td.empty,.table-wrap td.loading-row{display:block;text-align:center}
+  .actions{white-space:normal}
+}
+
+/* Formularios, filtros y botones táctiles */
+@media(max-width:640px){
+  input,select,textarea{font-size:16px;min-height:44px}
+  .btn,.link{min-height:44px}
+  .btn{display:inline-flex;align-items:center;justify-content:center}
+  .btn.sm{min-height:44px;padding:8px 14px}
+  .toolbar{flex-direction:column;align-items:stretch}
+  .toolbar input:not([type]){min-width:0}
+  .toolbar .btn,.toolbar select{width:100%}
+  .row-end{flex-direction:column-reverse}
+  .row-end .btn{width:100%}
+  .pager{flex-direction:column;gap:10px;text-align:center}
+}

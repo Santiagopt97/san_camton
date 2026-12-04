@@ -79,3 +79,21 @@ describe('createSession', () => {
     expect([sessionStorage, globalThis.localStorage].filter(Boolean).every((a) => a.length === 0)).toBe(true)
   })
 })
+
+// Detrás del proxy las URLs son relativas al dominio: base vacía (Review Focus 5)
+describe('createSession con URLs relativas', () => {
+  test('con loginUrl vacío, cerrar sesión va a /login y no a undefined/login', async () => {
+    const irARel = vi.fn()
+    const rel = createSession({ authApiUrl: '', loginUrl: '', irA: irARel })
+    fetchFalso.mockResolvedValue(respuesta(204))
+    await rel.logout()
+    expect(irARel).toHaveBeenCalledWith('/login')
+  })
+
+  test('con authApiUrl vacío, pregunta a la ruta relativa /api/auth/me', async () => {
+    const rel = createSession({ authApiUrl: '', loginUrl: '', irA: vi.fn() })
+    fetchFalso.mockResolvedValue(respuesta(200, { nombre: 'Ana', perfil: 'admin' }))
+    await rel.initSession()
+    expect(fetchFalso.mock.calls[0][0]).toBe('/api/auth/me')
+  })
+})

@@ -70,6 +70,7 @@ b.Services.AddRateLimiter(o =>
 });
 
 var app = b.Build();
+app.UseCabecerasReenviadas();
 
 // Usuarios de prueba si la tabla está vacía
 using (var scope = app.Services.CreateScope())
