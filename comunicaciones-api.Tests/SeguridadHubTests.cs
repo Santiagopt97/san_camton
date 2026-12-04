@@ -24,6 +24,31 @@ public class SeguridadHubTests : IClassFixture<FabricaHub>
         await Assert.ThrowsAnyAsync<Exception>(() => c.StartAsync());
     }
 
+    // Detrás del proxy el navegador llega por el dominio público: el Origin es el mismo host de la petición
+    [Fact]
+    public async Task Acepta_un_Origin_del_mismo_host_que_la_peticion()
+    {
+        var host = _f.Server.BaseAddress.Authority;
+        await using var c = _f.ConectarUsuario("admin", origen: $"http://{host}");
+        await c.StartAsync();
+        Assert.Equal(HubConnectionState.Connected, c.State);
+    }
+
+    [Fact]
+    public async Task Rechaza_un_Origin_de_otro_host_aunque_se_parezca()
+    {
+        var host = _f.Server.BaseAddress.Authority;
+        await using var c = _f.ConectarUsuario("admin", origen: $"http://{host}.evil.com");
+        await Assert.ThrowsAnyAsync<Exception>(() => c.StartAsync());
+    }
+
+    [Fact]
+    public async Task Rechaza_un_Origin_que_no_es_una_URL()
+    {
+        await using var c = _f.ConectarUsuario("admin", origen: "not a url");
+        await Assert.ThrowsAnyAsync<Exception>(() => c.StartAsync());
+    }
+
     [Fact]
     public async Task Un_huesped_no_puede_conectarse()
     {
