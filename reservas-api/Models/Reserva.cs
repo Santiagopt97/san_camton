@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.RegularExpressions;
 
 namespace ReservasApi.Models;
 
@@ -79,3 +80,38 @@ public class ReservaHuespedDto
     [Range(1, 20)] public int Huespedes { get; set; } = 1;
     [MaxLength(500)] public string? Notas { get; set; }
 }
+
+// Reserva desde la landing: datos de la estadía y del huésped (mismas reglas que el registro de auth-api)
+public class ReservaPublicaDto : IValidatableObject
+{
+    [Required] public Guid HabitacionId { get; set; }
+    [Required] public DateOnly FechaEntrada { get; set; }
+    [Required] public DateOnly FechaSalida { get; set; }
+    [Range(1, 20, ErrorMessage = "El número de huéspedes debe estar entre 1 y 20.")] public int Huespedes { get; set; } = 1;
+    [MaxLength(500)] public string? Notas { get; set; }
+
+    [Required(ErrorMessage = "El tipo de documento es obligatorio."), RegularExpression("^(CC|CE|TI|PA)$", ErrorMessage = "Tipo de documento no válido.")]
+    public string TipoDocumento { get; set; } = "CC";
+    [Required(ErrorMessage = "El número de documento es obligatorio."), MaxLength(30)] public string NumeroDocumento { get; set; } = "";
+    [Required(ErrorMessage = "Los nombres son obligatorios."), MaxLength(80), RegularExpression(@"^\p{L}[\p{L}\s'.-]*$", ErrorMessage = "Los nombres solo pueden contener letras.")]
+    public string Nombres { get; set; } = "";
+    [Required(ErrorMessage = "Los apellidos son obligatorios."), MaxLength(80), RegularExpression(@"^\p{L}[\p{L}\s'.-]*$", ErrorMessage = "Los apellidos solo pueden contener letras.")]
+    public string Apellidos { get; set; } = "";
+    [Required(ErrorMessage = "El correo es obligatorio."), MaxLength(120)] public string Email { get; set; } = "";
+    [MaxLength(30)] public string? Telefono { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext _)
+    {
+        var doc = NumeroDocumento.Trim();
+        var ok = TipoDocumento == "PA" ? Regex.IsMatch(doc, @"^[A-Za-z0-9]{5,20}$") : Regex.IsMatch(doc, @"^\d{5,12}$");
+        if (!ok) yield return new ValidationResult("Número de documento no válido para el tipo seleccionado.", [nameof(NumeroDocumento)]);
+        if (!Regex.IsMatch(Email.Trim(), @"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$"))
+            yield return new ValidationResult("El correo no es válido.", [nameof(Email)]);
+        if (!string.IsNullOrWhiteSpace(Telefono) && !Regex.IsMatch(Telefono.Trim(), @"^\+?[0-9][0-9\s()-]{6,19}$"))
+            yield return new ValidationResult("El teléfono no es válido.", [nameof(Telefono)]);
+    }
+}
+
+// Lo que ve quien reserva desde la landing
+public record ComprobanteReserva(Guid Codigo, string Habitacion, string Tipo, DateOnly FechaEntrada, DateOnly FechaSalida,
+    int Noches, int Huespedes, decimal Total, string Estado);

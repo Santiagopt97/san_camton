@@ -2,7 +2,9 @@ using ReservasApi.Data;
 using HotelComunicaciones;
 using HotelSecurity;
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using ReservasApi.Services;
@@ -30,6 +32,8 @@ var jwtIssuer = Environment.GetEnvironmentVariable("JWT_ISSUER") ?? "hotel-auth"
 var jwtAudience = Environment.GetEnvironmentVariable("JWT_AUDIENCE") ?? "hotel-apis";
 var corsOrigins = (Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? "http://localhost:5176")
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+// La landing reserva sin sesión: su origen solo usa las rutas /api/publico (sin credenciales)
+var corsPublico = Origenes.Parsear(Environment.GetEnvironmentVariable("CORS_ORIGINS_PUBLICO"), ["http://localhost:5177"]);
 
 b.Services.AddDbContext<ReservasDbContext>(o => o.UseNpgsql(connStr));
 b.Services.AddScoped<ReservasApi.Services.ReservaService>();
@@ -51,10 +55,36 @@ b.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBeare
 });
 b.Services.AddAuthorization();
 
-b.Services.AddCors(o => o.AddDefaultPolicy(p => p
-    .WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+b.Services.AddCors(o =>
+{
+    o.AddDefaultPolicy(p => p.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials());
+    o.AddPolicy("publico", p => p.WithOrigins(corsPublico).WithMethods("GET", "POST").AllowAnyHeader());
+});
+
+// Rutas públicas: límite por IP (detrás del proxy, la IP real llega en X-Forwarded-For)
+static RateLimitPartition<string> PorIp(HttpContext ctx, int permitidas) => RateLimitPartition.GetFixedWindowLimiter(
+    ctx.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+    _ => new FixedWindowRateLimiterOptions { PermitLimit = permitidas, Window = TimeSpan.FromMinutes(1) });
+b.Services.AddRateLimiter(o =>
+{
+    o.OnRejected = async (c, ct) =>
+    {
+        c.HttpContext.Response.StatusCode = 429;
+        await c.HttpContext.Response.WriteAsJsonAsync(new { message = "Demasiadas solicitudes. Espera un minuto e intenta de nuevo." }, ct);
+    };
+    o.AddPolicy("publico-lectura", ctx => PorIp(ctx, 60));
+    o.AddPolicy("publico-reserva", ctx => PorIp(ctx, 5));
+});
+b.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 1;
+    // El proxy de Docker está en la red interna; los puertos de la API solo se publican en 127.0.0.1
+    o.KnownNetworks.Clear(); o.KnownProxies.Clear();
+});
 
 var app = b.Build();
+app.UseForwardedHeaders();
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseCors();
@@ -76,6 +106,7 @@ app.UseExceptionHandler(a => a.Run(async ctx =>
 }));
 app.UseCsrfHeader();
 app.UseAuthentication(); app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "reservas-api" }));
 app.Run();

@@ -17,6 +17,25 @@ public class SeguridadHubTests : IClassFixture<FabricaHub>
         await Assert.ThrowsAnyAsync<Exception>(() => c.StartAsync());
     }
 
+    // Detrás del proxy reverso la página y el hub comparten dominio (el servidor de pruebas es http://localhost)
+    [Fact]
+    public async Task Un_usuario_del_mismo_origen_se_conecta()
+    {
+        await using var c = _f.ConectarUsuario("recepcion", origen: "http://localhost");
+        await c.StartAsync();
+    }
+
+    [Theory]
+    [InlineData("http://localhost.evil.test")]
+    [InlineData("http://evil.test/localhost")]
+    [InlineData("http://localhost:8080")]
+    [InlineData("null")]
+    public async Task Un_origen_parecido_al_host_es_rechazado(string origen)
+    {
+        await using var c = _f.ConectarUsuario("admin", origen: origen);
+        await Assert.ThrowsAnyAsync<Exception>(() => c.StartAsync());
+    }
+
     [Fact]
     public async Task Un_usuario_sin_origen_es_rechazado()
     {

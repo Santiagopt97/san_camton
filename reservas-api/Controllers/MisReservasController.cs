@@ -20,26 +20,8 @@ public class MisReservasController(ReservasDbContext db, ReservaService svc) : C
     [HttpGet("disponibles")]
     public async Task<IActionResult> Disponibles([FromQuery] DateOnly entrada, [FromQuery] DateOnly salida, [FromQuery] int huespedes = 1)
     {
-        if (salida <= entrada) return BadRequest(new { message = "La salida debe ser posterior a la entrada." });
-        if (entrada < DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5)))
-            return BadRequest(new { message = "La fecha de entrada no puede ser pasada." });
-        var noches = salida.DayNumber - entrada.DayNumber;
-        var libres = await db.Habitaciones.AsNoTracking()
-            .Where(h => h.Activo && h.Estado != "Mantenimiento" && h.Capacidad >= huespedes)
-            .Where(h => !db.Reservas.Any(x => x.HabitacionId == h.Id && x.Estado != "Cancelada" && x.Estado != "Check-out"
-                && x.FechaEntrada < salida && x.FechaSalida > entrada))
-            .OrderBy(h => h.PrecioNoche)
-            .Select(h => new { h.Id, h.Numero, h.Tipo, h.Capacidad, h.PrecioNoche, noches, total = h.PrecioNoche * noches })
-            .ToListAsync();
-        var ids = libres.Select(h => h.Id).ToList();
-        var filas = await db.HabitacionImagenes.AsNoTracking().Where(i => ids.Contains(i.HabitacionId))
-            .OrderBy(i => i.Orden).ThenBy(i => i.CreadoEn).ToListAsync();
-        var urls = filas.ToLookup(i => i.HabitacionId, i => new { i.Url });
-        return Ok(libres.Select(h => new
-        {
-            h.Id, h.Numero, h.Tipo, h.Capacidad, h.PrecioNoche, h.noches, h.total,
-            imagenes = urls[h.Id].ToList(),
-        }));
+        var (st, msg, libres) = await svc.DisponiblesAsync(entrada, salida, huespedes);
+        return msg is null ? Ok(libres) : StatusCode(st, new { message = msg });
     }
 
     [HttpGet]
