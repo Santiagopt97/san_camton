@@ -63,20 +63,60 @@ Abrir http://localhost:5173 → login → Home → módulo Clientes.
 Usuarios de prueba (se crean solos si la tabla `usuarios` está vacía):
 `admin@hotel.com / Admin123*` y `recepcion@hotel.com / Recep123*`.
 
-## Docker
+## Docker y proxy reverso (nginx)
 
-Todo el sistema (5 APIs y 5 fronts) se puede levantar en contenedores, con los mismos puertos que en desarrollo.
+Todo el sistema (5 APIs y 5 fronts) corre en contenedores detrás de un **proxy reverso nginx** (servicio `proxy`,
+configuración en [docker/nginx-proxy.conf](docker/nginx-proxy.conf)). El proxy es la única entrada: un solo dominio
+sirve todos los fronts y todas las APIs, así que la cookie de sesión es del mismo sitio y no hace falta CORS.
 
-Requisitos: Docker Desktop y los `.env` de las 5 APIs (`auth-api`, `clientes-api`, `habitaciones-api`, `reservas-api`, `comunicaciones-api`), creados a partir de cada `.env.example`. Detén antes los servidores de desarrollo para liberar los puertos 5001–5005 y 5173–5177.
+| Ruta | Servicio |
+|---|---|
+| `/` | landing-front (pública: habitaciones y **reserva sin cuenta**) |
+| `/app/` | auth-front (login, registro, inicio por perfil) |
+| `/clientes/`, `/habitaciones/`, `/reservas/` | fronts de cada módulo |
+| `/api/auth` | auth-api |
+| `/api/clientes`, `/api/reportes` | clientes-api |
+| `/api/habitaciones`, `/api/publico/habitaciones`, `/graphql` | habitaciones-api |
+| `/api/reservas`, `/api/mis-reservas`, `/api/publico/reservas` | reservas-api |
+| `/hub` (WebSocket) | comunicaciones-api |
+| `/salud` | el propio proxy |
+
+Requisitos: Docker Desktop y los `.env` de las 5 APIs (`auth-api`, `clientes-api`, `habitaciones-api`, `reservas-api`,
+`comunicaciones-api`), creados a partir de cada `.env.example`. Además, copia [.env.example](.env.example) de la raíz como `.env`
+y pon el dominio:
+
+```env
+DOMINIO=sancamton.192.168.1.50.nip.io   # 192.168.1.50 = IP de este equipo en la red (ipconfig → Dirección IPv4)
+PUERTO=80
+```
 
 ```bash
-docker compose up -d --build   # construye y arranca los 10 servicios
+docker compose up -d --build   # construye y arranca los 11 servicios
 docker compose ps              # deben quedar (healthy)
-docker compose logs -f habitaciones-api
+docker compose logs -f proxy
 docker compose down            # apaga todo
 ```
 
-La landing queda en http://localhost:5177 y el login en http://localhost:5173. Las APIs leen su `.env` en tiempo de ejecución (si lo cambias, `docker compose up -d` recrea el contenedor); los fronts llevan sus URLs grabadas al construir la imagen, así que apuntan a `localhost`. Ningún `.env` entra en las imágenes.
+**Acceso desde cualquier dispositivo** (celular, tableta, otro PC) conectado a la misma red: abre `http://DOMINIO`
+(p. ej. `http://sancamton.192.168.1.50.nip.io`). nip.io convierte el nombre en la IP que lleva dentro, sin configurar
+DNS. También responde por la IP directa (`http://192.168.1.50`) y por `http://localhost` en este equipo. Si el dispositivo
+no carga, abre el puerto en el firewall de Windows (PowerShell como administrador):
+`New-NetFirewallRule -DisplayName "Hotel proxy" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow`.
+Para un dominio propio, apúntalo a la IP del equipo (DNS del router o del proveedor) y ponlo en `DOMINIO`;
+para Internet, reenvía el puerto 80 del router a este equipo (y, en producción, añade HTTPS en el proxy).
+
+Los fronts se construyen con URLs relativas (`VITE_API_URL=` vacío, `VITE_BASE=/app/`…), así que sirven para cualquier dominio
+sin reconstruir. Las APIs leen su `.env` en tiempo de ejecución y siguen publicadas en `127.0.0.1:5001–5005` solo para depurar.
+El proxy limita las rutas públicas por IP, reenvía la IP real (`X-Forwarded-For`) y mantiene abierto el WebSocket del hub; el hub
+acepta los orígenes de `CORS_ORIGINS` y el mismo origen (la página y el hub comparten dominio detrás del proxy).
+
+## Reserva desde la landing (sin cuenta)
+La landing permite reservar sin iniciar sesión: fechas → habitación disponible → datos del huésped → comprobante con código.
+`reservas-api` expone `GET /api/publico/reservas/disponibles` y `POST /api/publico/reservas` (anónimos, CORS propio sin credenciales,
+cabecera anti-CSRF y límite de 5 reservas por minuto por IP). La ficha del cliente la crea o enlaza `clientes-api` por el hub
+(`clientes.registrarHuesped`, como en el registro); si la reserva no se puede guardar, la ficha recién creada se quita.
+Recepción recibe el aviso de nueva reserva. En desarrollo la landing usa `VITE_RESERVAS_API_URL` (por defecto `http://localhost:5004`)
+y `reservas-api` acepta su origen con `CORS_ORIGINS_PUBLICO` (por defecto `http://localhost:5177`).
 
 ## Comunicaciones (WebSocket, SignalR)
 `comunicaciones-api` (puerto 5005, hub en `/hub`) es el único camino para las llamadas entre backends y para los avisos en tiempo real.

@@ -82,3 +82,24 @@ select.estado{width:auto;padding:4px 8px;border-radius:99px;font-size:.85rem;bor
 .campana-lista li{padding:8px 14px;border-bottom:1px solid #eee;font-size:.9rem}
 .campana-lista li:last-child{border-bottom:0}
 .campana-lista .vacio{color:#777}
+
+/* ---- Responsive de los módulos (móvil y tableta) ---- */
+.modal{max-height:calc(100dvh - 32px);overflow-y:auto}
+@media(max-width:900px){
+.topbar{flex-wrap:wrap;gap:8px 16px;padding:10px 16px}
+.topbar nav{order:3;width:100%;display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.topbar nav a{margin:0;padding:10px 12px;white-space:nowrap}
+.user{margin-left:auto}
+}
+@media(max-width:640px){
+main{margin:16px auto;padding:0 12px}
+.card{padding:16px}
+input,select,textarea{font-size:16px}
+.btn{min-height:44px}
+.toolbar>*{flex:1 1 100%}
+.toolbar input:not([type]){min-width:0}
+.row-end{flex-direction:column-reverse}.row-end .btn{width:100%}
+.pager{flex-wrap:wrap;gap:8px}
+.campana-lista{position:fixed;left:12px;right:12px;top:64px;width:auto}
+.user{font-size:.85rem}
+}

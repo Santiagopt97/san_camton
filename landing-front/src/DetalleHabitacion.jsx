@@ -1,10 +1,9 @@
 import { Button, Carousel, Modal, SIN_FOTO } from 'hotel-ui'
-import { APP_URL } from './api.js'
 import { DETALLE_GENERICO, DETALLE_TIPOS } from './contenido.js'
 import { cop } from './formato.js'
 
-// Detalle de un tipo de habitación, estilo ficha de producto. `tipo` es un elemento de /api/publico/habitaciones; null = cerrado.
-export default function DetalleHabitacion({ tipo, onClose }) {
+// Detalle de un tipo de habitación, estilo ficha de producto. «Reservar» lleva al formulario de la landing (sin login). `tipo` es un elemento de /api/publico/habitaciones; null = cerrado.
+export default function DetalleHabitacion({ tipo, onClose, onReservar }) {
     const d = tipo ? (DETALLE_TIPOS[tipo.tipo] ?? DETALLE_GENERICO) : null
     return (
         <Modal
@@ -13,7 +12,7 @@ export default function DetalleHabitacion({ tipo, onClose }) {
             onClose={onClose}
             actions={<>
                 <Button type="button" variant="ghost" onClick={onClose}>Cerrar</Button>
-                <Button as="a" href={`${APP_URL}/registro`}>Reservar</Button>
+                <Button type="button" onClick={() => onReservar?.(tipo)}>Reservar</Button>
             </>}
         >
             {tipo && (

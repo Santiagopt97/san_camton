@@ -4,7 +4,7 @@ import { listarHabitaciones } from './api.js'
 import { cop } from './formato.js'
 import DetalleHabitacion from './DetalleHabitacion.jsx'
 
-export default function Habitaciones() {
+export default function Habitaciones({ onReservar }) {
   const [estado, setEstado] = useState({ cargando: true, error: false, tipos: [] })
   const [sel, setSel] = useState(null)   // tipo cuya ficha está abierta
 
@@ -33,7 +33,7 @@ export default function Habitaciones() {
           </Card>
         ))}
       </div>
-      <DetalleHabitacion tipo={sel} onClose={() => setSel(null)} />
+      <DetalleHabitacion tipo={sel} onClose={() => setSel(null)} onReservar={(t) => { setSel(null); onReservar?.(t) }} />
     </section>
   )
 }

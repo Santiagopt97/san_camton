@@ -7,5 +7,5 @@ import 'hotel-ui/theme.css'
 import './styles.css'
 
 createRoot(document.getElementById('root')).render(
-  <BrowserRouter><SesionProvider><App /></SesionProvider></BrowserRouter>
+  <BrowserRouter basename={import.meta.env.BASE_URL}><SesionProvider><App /></SesionProvider></BrowserRouter>
 )

@@ -1,25 +1,58 @@
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 76px
+/* Landing: mobile-first. Puntos de quiebre: 600px (tableta), 900px (escritorio), 1400px (pantallas grandes).
+   Responsive: rejillas y tipografía fluidas. Adaptativo: el menú, la barra de reserva y el modal cambian de forma según el dispositivo. */
+:root {
+  --alto-encabezado: 60px;
+  --toque: 44px; /* tamaño mínimo de un área táctil */
 }
 
-/* alto del encabezado fijo */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--alto-encabezado) + 12px);
+  -webkit-text-size-adjust: 100%
+}
+
+body {
+  overflow-x: hidden
+}
+
+img {
+  max-width: 100%
+}
+
 .ln-main {
   max-width: none;
   margin: 0;
   padding: 0
 }
 
+.ln-saltar {
+  position: absolute;
+  left: 8px;
+  top: -60px;
+  z-index: 60;
+  background: var(--accent);
+  color: var(--primary);
+  padding: 10px 14px;
+  border-radius: 8px
+}
+
+.ln-saltar:focus {
+  top: 8px
+}
+
+/* ---------- Encabezado ---------- */
 .ln-encabezado {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
-  padding: 12px 32px;
+  min-height: var(--alto-encabezado);
+  padding: 8px 16px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
   background: var(--primary);
   color: #fff;
   border-bottom: 3px solid var(--accent)
@@ -27,28 +60,103 @@ html {
 
 .ln-marca {
   font-family: Georgia, serif;
-  font-size: 1.4rem;
+  font-size: clamp(1.2rem, 1rem + 1vw, 1.5rem);
   color: #fff;
   text-decoration: none
 }
 
-.ln-encabezado nav {
+.ln-menu-boton {
+  display: grid;
+  place-items: center;
+  width: var(--toque);
+  height: var(--toque);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer
+}
+
+.ln-menu-boton span,
+.ln-menu-boton span::before,
+.ln-menu-boton span::after {
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: #fff;
+  border-radius: 2px;
+  transition: transform .2s, background .2s;
+  content: ''
+}
+
+.ln-menu-boton span::before {
+  transform: translateY(-7px)
+}
+
+.ln-menu-boton span::after {
+  transform: translateY(5px)
+}
+
+.abierto .ln-menu-boton span {
+  background: transparent
+}
+
+.abierto .ln-menu-boton span::before {
+  transform: translateY(0) rotate(45deg)
+}
+
+.abierto .ln-menu-boton span::after {
+  transform: translateY(-2px) rotate(-45deg)
+}
+
+.ln-menu-boton:focus-visible {
+  outline: 2px solid var(--accent)
+}
+
+/* Móvil: el menú es un panel que cae bajo el encabezado */
+.ln-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: none;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  background: var(--primary);
+  border-bottom: 3px solid var(--accent);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, .25)
+}
+
+.abierto .ln-menu {
+  display: flex
+}
+
+.ln-menu nav {
   display: flex;
-  gap: 20px
+  flex-direction: column
 }
 
-.ln-encabezado nav a {
+.ln-menu nav a {
+  display: flex;
+  align-items: center;
+  min-height: var(--toque);
   color: var(--bg2);
-  text-decoration: none
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, .1)
 }
 
-.ln-encabezado nav a:hover {
+.ln-menu nav a:hover {
   color: #fff
 }
 
 .ln-acciones {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px
+}
+
+.ln-acciones .btn {
+  text-align: center
 }
 
 .ln-encabezado .btn.ghost {
@@ -57,7 +165,8 @@ html {
 
 /* Los botones principales usan el acento: con el color del tema se confundirían con el fondo oscuro */
 .ln-encabezado .btn:not(.ghost),
-.ln-portada .btn {
+.ln-portada .btn,
+.ln-cta-movil {
   background: var(--accent);
   color: var(--primary);
   font-weight: 600
@@ -68,43 +177,68 @@ html {
   background: #d6ad6b
 }
 
+.btn {
+  min-height: var(--toque);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center
+}
+
+/* ---------- Portada ---------- */
 .ln-portada {
   background: linear-gradient(160deg, var(--primary) 55%, var(--secondary));
   color: #fff;
   text-align: center;
-  padding: 96px 16px
+  padding: clamp(56px, 10vw, 112px) 16px
 }
 
 .ln-portada h1 {
   margin: 0 0 12px;
   font-family: Georgia, serif;
-  font-size: 2.6rem
+  font-size: clamp(1.8rem, 1.2rem + 3vw, 3rem);
+  line-height: 1.15
 }
 
 .ln-portada p {
   max-width: 560px;
   margin: 0 auto 28px;
   color: var(--bg2);
-  font-size: 1.1rem
+  font-size: clamp(1rem, .95rem + .3vw, 1.15rem)
 }
 
+.ln-portada .btn {
+  padding: 12px 28px;
+  font-size: 1.05rem
+}
+
+/* ---------- Secciones ---------- */
 .ln-seccion {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 56px 16px
+  padding: clamp(40px, 6vw, 64px) 16px
 }
 
 .ln-seccion h2 {
   margin: 0 0 24px;
   color: var(--primary);
   font-family: Georgia, serif;
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
   text-align: center
 }
 
 .ln-habitaciones {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 20px
+}
+
+.ln-habitacion {
+  display: flex;
+  flex-direction: column
+}
+
+.ln-habitacion .btn {
+  margin-top: auto
 }
 
 .ln-habitacion h3 {
@@ -118,6 +252,10 @@ html {
   color: var(--muted)
 }
 
+.ln-habitacion p:last-of-type {
+  margin-bottom: 14px
+}
+
 .ln-precio strong {
   color: var(--text)
 }
@@ -129,7 +267,7 @@ html {
 
 .ln-servicios {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 20px
 }
 
@@ -156,6 +294,8 @@ html {
 }
 
 .ln-contacto a {
+  display: inline-block;
+  padding: 8px 0;
   color: var(--primary)
 }
 
@@ -163,43 +303,295 @@ html {
   background: var(--primary);
   color: var(--bg2);
   text-align: center;
-  padding: 20px 16px
+  padding: 20px 16px;
+  /* espacio para la barra de reserva fija en móvil */
+  padding-bottom: calc(84px + env(safe-area-inset-bottom))
 }
 
-@media(max-width:640px) {
-  html {
-    scroll-padding-top: 150px
-  }
-
-  /* en móvil el encabezado ocupa más filas */
-  .ln-encabezado {
-    padding: 12px 16px;
-    justify-content: center
-  }
-
-  .ln-encabezado nav {
-    order: 3;
-    width: 100%;
-    justify-content: center
-  }
-
-  .ln-portada {
-    padding: 64px 16px
-  }
-
-  .ln-portada h1 {
-    font-size: 2rem
-  }
+/* ---------- Reserva ---------- */
+.ln-reservar {
+  max-width: 1000px
 }
 
-/* El modal de hotel-ui mide 440px: aquí necesita más ancho */
+.ln-subtitulo {
+  margin: -12px 0 24px;
+  text-align: center;
+  color: var(--muted)
+}
+
+.ln-pasos {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso
+}
+
+.ln-pasos li {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: .8rem;
+  text-align: center;
+  position: relative
+}
+
+/* línea entre pasos */
+.ln-pasos li+li::before {
+  content: '';
+  position: absolute;
+  top: 15px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--bg2);
+  z-index: -1
+}
+
+.ln-paso-num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg2);
+  color: var(--primary);
+  font-weight: 700
+}
+
+.ln-pasos .actual {
+  color: var(--primary);
+  font-weight: 600
+}
+
+.ln-pasos .actual .ln-paso-num {
+  background: var(--primary);
+  color: #fff
+}
+
+.ln-pasos .hecho .ln-paso-num {
+  background: var(--accent);
+  color: var(--primary)
+}
+
+.ln-reserva-panel {
+  padding: clamp(16px, 3vw, 28px)
+}
+
+.ln-reserva-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: .9rem;
+  color: var(--muted)
+}
+
+/* 16px evita que iOS haga zoom al enfocar un campo */
+.ln-reserva-panel input,
+.ln-reserva-panel select {
+  font-size: 16px;
+  min-height: var(--toque)
+}
+
+.ln-form-fechas {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px
+}
+
+.ln-form-fechas .btn {
+  width: 100%
+}
+
+.ln-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  background: var(--bg);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: .95rem
+}
+
+.ln-resumen .link {
+  margin: 0 0 0 auto;
+  min-height: var(--toque);
+  padding: 0
+}
+
+.ln-disponibles {
+  display: grid;
+  gap: 16px
+}
+
+.ln-disponible {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--bg2);
+  border-radius: 12px
+}
+
+.ln-disponible.preferida {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent)
+}
+
+.ln-disponible-info h4 {
+  margin: 0 0 4px;
+  color: var(--primary);
+  font-family: Georgia, serif;
+  font-size: 1.15rem
+}
+
+.ln-disponible-info h4 small {
+  color: var(--muted);
+  font-family: inherit;
+  font-size: .85rem;
+  font-weight: 400
+}
+
+.ln-disponible-info p {
+  margin: 4px 0;
+  color: var(--muted)
+}
+
+.ln-total {
+  font-size: 1.05rem
+}
+
+.ln-total strong {
+  color: var(--primary)
+}
+
+.ln-disponible-info .btn {
+  width: 100%;
+  margin-top: 8px
+}
+
+.ln-form-acciones {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  margin-top: 20px
+}
+
+.ln-form-acciones .btn {
+  width: 100%
+}
+
+.ln-comprobante {
+  text-align: center
+}
+
+.ln-ok {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+  font-size: 2rem
+}
+
+.ln-comprobante h4 {
+  margin: 0 0 6px;
+  color: var(--primary);
+  font-family: Georgia, serif;
+  font-size: 1.4rem
+}
+
+.ln-comprobante p {
+  color: var(--muted)
+}
+
+.ln-codigo {
+  display: inline-block;
+  margin: 8px 0 16px;
+  padding: 8px 18px;
+  border: 2px dashed var(--accent);
+  border-radius: 8px;
+  color: var(--primary) !important;
+  font: 700 1.5rem/1 ui-monospace, Consolas, monospace;
+  letter-spacing: .12em
+}
+
+.ln-comprobante dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  max-width: 420px;
+  margin: 0 auto 20px;
+  text-align: left
+}
+
+.ln-comprobante dt {
+  color: var(--muted)
+}
+
+.ln-comprobante dd {
+  margin: 0;
+  text-align: right
+}
+
+/* Barra de reserva fija: solo en móvil (en escritorio el botón está en el encabezado) */
+.ln-cta-movil {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  border-radius: 12px;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(15, 45, 61, .35)
+}
+
+/* ---------- Detalle de habitación (modal) ---------- */
+/* El modal de hotel-ui mide 440px: aquí necesita más ancho. En móvil ocupa toda la pantalla */
+.modal-overlay:has(.ln-detalle) {
+  padding: 0;
+  align-items: stretch
+}
+
 .modal:has(.ln-detalle) {
-  max-width: 880px
+  max-width: none;
+  border-radius: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column
+}
+
+.modal:has(.ln-detalle) .row-end {
+  position: sticky;
+  bottom: -24px;
+  margin: 20px -24px -24px;
+  padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+  background: var(--card);
+  border-top: 1px solid var(--bg2)
+}
+
+.modal:has(.ln-detalle) .row-end .btn {
+  flex: 1
 }
 
 .ln-detalle {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: 1fr;
   gap: 20px;
   text-align: left
 }
@@ -228,8 +620,183 @@ html {
   color: var(--primary)
 }
 
-@media(max-width:640px) {
+/* ---------- Tableta (≥ 600px) ---------- */
+@media (min-width: 600px) {
+  .ln-form-fechas {
+    grid-template-columns: 1fr 1fr
+  }
+
+  .ln-form-fechas .btn {
+    grid-column: 1 / -1
+  }
+
+  .ln-pasos li {
+    font-size: .9rem
+  }
+
+  .ln-disponible {
+    grid-template-columns: 240px 1fr;
+    align-items: center
+  }
+
+  .ln-disponible .carousel {
+    aspect-ratio: 4 / 3
+  }
+
+  .ln-disponible-info .btn {
+    width: auto;
+    min-width: 160px
+  }
+
+  .ln-form-acciones {
+    flex-direction: row;
+    justify-content: flex-end
+  }
+
+  .ln-form-acciones .btn {
+    width: auto
+  }
+
+  .modal-overlay:has(.ln-detalle) {
+    padding: 16px;
+    align-items: center
+  }
+
+  .modal:has(.ln-detalle) {
+    max-width: 880px;
+    max-height: calc(100dvh - 32px);
+    border-radius: 12px
+  }
+
+  .modal:has(.ln-detalle) .row-end .btn {
+    flex: 0 0 auto
+  }
+
   .ln-detalle {
+    grid-template-columns: 1.2fr 1fr
+  }
+}
+
+/* ---------- Escritorio (≥ 900px) ---------- */
+@media (min-width: 900px) {
+  .ln-encabezado {
+    padding-left: 32px;
+    padding-right: 32px
+  }
+
+  .ln-menu-boton,
+  .ln-cta-movil {
+    display: none
+  }
+
+  .ln-menu {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 28px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none
+  }
+
+  .ln-menu nav {
+    flex-direction: row;
+    gap: 22px
+  }
+
+  .ln-menu nav a {
+    min-height: auto;
+    border: 0
+  }
+
+  .ln-acciones {
+    display: flex
+  }
+
+  .ln-pie {
+    padding-bottom: 20px
+  }
+
+  .ln-form-fechas {
+    grid-template-columns: 1fr 1fr 140px auto;
+    align-items: end
+  }
+
+  .ln-form-fechas .btn {
+    grid-column: auto
+  }
+
+  .ln-disponibles {
+    grid-template-columns: 1fr 1fr
+  }
+
+  .ln-disponible {
     grid-template-columns: 1fr
+  }
+
+  .ln-disponible .carousel {
+    aspect-ratio: 16 / 9
+  }
+}
+
+/* ---------- Pantallas grandes (≥ 1400px) ---------- */
+@media (min-width: 1400px) {
+  .ln-seccion {
+    max-width: 1280px
+  }
+
+  .ln-reservar {
+    max-width: 1100px
+  }
+
+  .ln-disponibles {
+    grid-template-columns: repeat(3, 1fr)
+  }
+}
+
+/* Teléfono en horizontal: poca altura, la portada no debe ocupar toda la pantalla */
+@media (max-height: 500px) and (orientation: landscape) {
+  .ln-portada {
+    padding: 32px 16px
+  }
+
+  .ln-encabezado {
+    position: static
+  }
+
+  html {
+    scroll-padding-top: 0
+  }
+}
+
+/* Dispositivos táctiles: sin efectos que dependan del puntero */
+@media (hover: none) {
+  .ln-encabezado .btn:not(.ghost):hover,
+  .ln-portada .btn:hover {
+    background: var(--accent)
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation-duration: .01ms !important
+  }
+}
+
+@media print {
+  .ln-encabezado,
+  .ln-cta-movil,
+  .ln-portada,
+  .ln-pie {
+    display: none
   }
 }

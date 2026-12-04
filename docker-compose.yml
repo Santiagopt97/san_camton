@@ -1,5 +1,7 @@
-# Etapa 1: 10 contenedores independientes con los mismos puertos de localhost que en desarrollo.
-# Requiere los .env de las 5 APIs (a partir de cada .env.example). Ver la sección «Docker» del README.
+# 10 servicios detrás de un proxy reverso nginx (servicio `proxy`): un solo dominio para todo el sistema,
+# accesible desde cualquier dispositivo de la red. Requiere los .env de las 5 APIs (a partir de cada .env.example)
+# y, opcional, el .env de la raíz con DOMINIO y PUERTO (ver .env.example). Ver la sección «Docker» del README.
+# Las APIs siguen publicadas solo en 127.0.0.1 (5001–5005) para depurar desde este equipo; los fronts solo por el proxy.
 x-api: &api
   restart: unless-stopped
   healthcheck:
@@ -17,6 +19,7 @@ x-front: &front
     timeout: 5s
     retries: 5
 
+# Fronts: las URLs vacías o relativas apuntan al mismo dominio del proxy; VITE_BASE es la ruta en la que vive cada uno
 x-hub: &hub
   HUB_URL: http://comunicaciones-api:8080/hub
 
@@ -68,8 +71,7 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: auth-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5001 VITE_CLIENTES_URL=http://localhost:5175 VITE_HABITACIONES_URL=http://localhost:5174 VITE_RESERVAS_URL=http://localhost:5176"
-    ports: ["127.0.0.1:5173:8080"]
+        VITE_VARS: "VITE_BASE=/app/ VITE_API_URL= VITE_CLIENTES_URL=/clientes/ VITE_HABITACIONES_URL=/habitaciones/ VITE_RESERVAS_URL=/reservas/"
 
   habitaciones-front:
     <<: *front
@@ -79,8 +81,7 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: habitaciones-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5003 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001 VITE_COMUNICACIONES_URL=http://localhost:5005/hub"
-    ports: ["127.0.0.1:5174:8080"]
+        VITE_VARS: "VITE_BASE=/habitaciones/ VITE_API_URL= VITE_AUTH_URL=/app VITE_AUTH_API_URL= VITE_COMUNICACIONES_URL=/hub"
 
   clientes-front:
     <<: *front
@@ -90,8 +91,7 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: clientes-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5002 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001 VITE_COMUNICACIONES_URL=http://localhost:5005/hub"
-    ports: ["127.0.0.1:5175:8080"]
+        VITE_VARS: "VITE_BASE=/clientes/ VITE_API_URL= VITE_AUTH_URL=/app VITE_AUTH_API_URL= VITE_COMUNICACIONES_URL=/hub"
 
   reservas-front:
     <<: *front
@@ -101,8 +101,7 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: reservas-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5004 VITE_AUTH_URL=http://localhost:5173 VITE_AUTH_API_URL=http://localhost:5001 VITE_COMUNICACIONES_URL=http://localhost:5005/hub"
-    ports: ["127.0.0.1:5176:8080"]
+        VITE_VARS: "VITE_BASE=/reservas/ VITE_API_URL= VITE_AUTH_URL=/app VITE_AUTH_API_URL= VITE_COMUNICACIONES_URL=/hub"
 
   landing-front:
     <<: *front
@@ -112,5 +111,31 @@ services:
       dockerfile: docker/front.Dockerfile
       args:
         FRONT_DIR: landing-front
-        VITE_VARS: "VITE_API_URL=http://localhost:5003 VITE_APP_URL=http://localhost:5173"
-    ports: ["127.0.0.1:5177:8080"]
+        VITE_VARS: "VITE_API_URL= VITE_RESERVAS_API_URL= VITE_APP_URL=/app"
+
+  # Proxy reverso: única entrada. Escucha en todas las interfaces para que otros dispositivos de la red lleguen
+  # por http://DOMINIO (o por la IP del equipo). La plantilla recibe DOMINIO al arrancar.
+  proxy:
+    image: nginxinc/nginx-unprivileged:alpine
+    restart: unless-stopped
+    environment:
+      DOMINIO: ${DOMINIO:-localhost}
+    volumes:
+      - ./docker/nginx-proxy.conf:/etc/nginx/templates/default.conf.template:ro
+    ports: ["${PUERTO:-80}:8080"]
+    depends_on:
+      landing-front: { condition: service_started }
+      auth-front: { condition: service_started }
+      clientes-front: { condition: service_started }
+      habitaciones-front: { condition: service_started }
+      reservas-front: { condition: service_started }
+      auth-api: { condition: service_started }
+      clientes-api: { condition: service_started }
+      habitaciones-api: { condition: service_started }
+      reservas-api: { condition: service_started }
+      comunicaciones-api: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/salud"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

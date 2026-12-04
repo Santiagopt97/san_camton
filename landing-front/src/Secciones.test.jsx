@@ -6,10 +6,10 @@ import Pie from './Pie.jsx'
 import { CONTACTO, HOTEL, SERVICIOS } from './contenido.js'
 
 describe('secciones de contenido', () => {
-  test('la portada tiene el título y un botón de reserva hacia el registro', () => {
+  test('la portada tiene el título y un botón que lleva a la reserva de la página', () => {
     render(<Portada />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(HOTEL.nombre)
-    expect(screen.getByRole('link', { name: 'Reservar ahora' })).toHaveAttribute('href', 'http://localhost:5173/registro')
+    expect(screen.getByRole('link', { name: 'Reservar ahora' })).toHaveAttribute('href', '#reservar')
   })
 
   test('los servicios salen de contenido.js', () => {
