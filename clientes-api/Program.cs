@@ -57,6 +57,7 @@ b.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithExposedHeaders("Content-Disposition")));
 
 var app = b.Build();
+app.UseCabecerasReenviadas();
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseCors();

@@ -55,6 +55,7 @@ b.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 var app = b.Build();
+app.UseCabecerasReenviadas();
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseCors();
